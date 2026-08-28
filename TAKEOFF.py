@@ -1,3 +1,10 @@
+from openpyxl import Workbook
+from openpyxl.styles import Font, PatternFill, Border, Side, Alignment
+from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.page import PageMargins
+from datetime import datetime
+
+
 takeoffs = {
     "Hot Rubberized CrackFill\n": [],
     "Apply Seal Coat\n": [],
@@ -11,8 +18,976 @@ takeoffs = {
 }
 used_selections = set()
 
+def export_to_excel():
+
+    # ==========================================================
+    # PROJECT INFORMATION
+    # ==========================================================
+
+    project_name = input(
+        "\nEnter Project Name: "
+    ).strip()
+
+    project_location = input(
+        "Enter Project Location: "
+    ).strip()
+
+    filename = input(
+        "Enter Excel File Name: "
+    ).strip()
+
+    if not filename:
+        filename = "Takeoff_Summary.xlsx"
+
+    if not filename.lower().endswith(".xlsx"):
+        filename += ".xlsx"
+
+    # ==========================================================
+    # CREATE WORKBOOK
+    # ==========================================================
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Takeoff Summary"
+
+    # ==========================================================
+    # COLORS
+    # ==========================================================
+
+    dark_blue = "1F4E78"
+    medium_blue = "5B9BD5"
+    light_blue = "D9EAF7"
+    light_gray = "E7E6E6"
+    light_red = "F4CCCC"
+    green = "C6E0B4"
+    white = "FFFFFF"
+    black = "000000"
+
+    thin = Side(
+        style="thin",
+        color="B7B7B7"
+    )
+
+    border = Border(
+        bottom=thin
+    )
+
+    # ==========================================================
+    # COLUMN WIDTHS
+    # ==========================================================
+
+    ws.column_dimensions["A"].width = 5
+    ws.column_dimensions["B"].width = 18
+    ws.column_dimensions["C"].width = 12
+    ws.column_dimensions["D"].width = 12
+    ws.column_dimensions["E"].width = 14
+    ws.column_dimensions["F"].width = 5
+
+    # ==========================================================
+    # TITLE
+    # ==========================================================
+
+    ws.merge_cells("A1:F1")
+
+    ws["A1"] = "TAKEOFF SUMMARY"
+
+    ws["A1"].font = Font(
+        bold=True,
+        size=18,
+        color=white
+    )
+
+    ws["A1"].fill = PatternFill(
+        "solid",
+        fgColor=dark_blue
+    )
+
+    ws["A1"].alignment = Alignment(
+        horizontal="center",
+        vertical="center"
+    )
+
+    ws.row_dimensions[1].height = 30
+
+    # ==========================================================
+    # PROJECT INFORMATION
+    # ==========================================================
+
+    ws.merge_cells("A3:F3")
+
+    ws["A3"] = f"PROJECT: {project_name}"
+
+    ws["A3"].font = Font(
+        bold=True,
+        size=11
+    )
+
+    ws.merge_cells("A4:F4")
+
+    ws["A4"] = f"LOCATION: {project_location}"
+
+    ws["A4"].font = Font(
+        bold=True,
+        size=11
+    )
+
+    ws.merge_cells("A5:F5")
+
+    ws["A5"] = (
+        "DATE: "
+        + datetime.now().strftime("%m/%d/%Y")
+    )
+
+    ws["A5"].font = Font(
+        bold=True,
+        size=11
+    )
+
+    row = 7
+
+    # ==========================================================
+    # EACH TAKEOFF
+    # ==========================================================
+
+    for name, entries in takeoffs.items():
+
+        if not entries:
+            continue
+
+        # ------------------------------------------------------
+        # TOTALS
+        # ------------------------------------------------------
+
+        gross_sf = sum(
+            e["area"]
+            for e in entries
+            if "area" in e
+        )
+
+        deduction = sum(
+            e["deduction"]
+            for e in entries
+            if "deduction" in e
+        )
+
+        total_sf = max(
+            gross_sf - deduction,
+            0
+        )
+
+        total_lf = sum(
+            e["lf"]
+            for e in entries
+            if "lf" in e
+        )
+
+        total_atons = sum(
+            e["atons"]
+            for e in entries
+            if "atons" in e
+        )
+
+        total_btons = sum(
+            e["btons"]
+            for e in entries
+            if "btons" in e
+        )
+
+        total_yds = sum(
+            e["yds"]
+            for e in entries
+            if "yds" in e
+        )
+
+        total_cyds = sum(
+            e["cyds"]
+            for e in entries
+            if "cyds" in e
+        )
+
+        total_buckets = sum(
+            e["buckets"]
+            for e in entries
+            if "buckets" in e
+        )
+
+        total_gal = 0
+        coat_type = ""
+
+        for e in entries:
+
+            if "gallons" in e:
+
+                total_gal = e["gallons"]
+                coat_type = e.get(
+                    "coat",
+                    ""
+                )
+
+        # ------------------------------------------------------
+        # TITLE
+        # ------------------------------------------------------
+
+        if name == "Construct Asphalt Paving\n":
+
+            inch = entries[0].get(
+                "asphalt_inch",
+                0
+            )
+
+            title = (
+                f'CONSTRUCT {inch:g}" '
+                f'ASPHALT PAVING'
+            )
+
+        elif name == "Construct Asphalt Over Base\n":
+
+            asphalt_inch = entries[0].get(
+                "asphalt_inch",
+                0
+            )
+
+            base_inch = entries[0].get(
+                "base_inch",
+                0
+            )
+
+            title = (
+                f'CONSTRUCT {asphalt_inch:g}" '
+                f'ASPHALT OVER {base_inch:g}" BASE'
+            )
+
+        elif name == "Apply Seal Coat\n":
+
+            title = (
+                f"APPLY {coat_type.upper()} "
+                f"SEAL COAT"
+            )
+
+        elif name == "Hot Rubberized CrackFill\n":
+
+            crack_ft = entries[0].get(
+                "crack_ft",
+                0
+            )
+
+            title = (
+                f"HOT RUBBERIZED CRACKFILL "
+                f"@ EVERY {crack_ft:g} FT"
+            )
+
+        elif name == "Construct PCC Walkway\n":
+
+            inch = entries[0].get(
+                "concrete_inch",
+                0
+            )
+
+            title = (
+                f'CONSTRUCT {inch:g}" '
+                f'PCC WALKWAY'
+            )
+
+        else:
+
+            title = name.strip().upper()
+
+        # ------------------------------------------------------
+        # SECTION HEADER
+        # ------------------------------------------------------
+
+        ws.merge_cells(
+            start_row=row,
+            start_column=1,
+            end_row=row,
+            end_column=5
+        )
+
+        ws.cell(
+            row=row,
+            column=1,
+            value=title
+        )
+
+        ws.cell(
+            row=row,
+            column=1
+        ).font = Font(
+            bold=True,
+            size=11
+        )
+
+        ws.cell(
+            row=row,
+            column=1
+        ).fill = PatternFill(
+            "solid",
+            fgColor=light_blue
+        )
+
+        # Total SF on right
+        ws.cell(
+            row=row,
+            column=5,
+            value=total_sf
+        )
+
+        ws.cell(
+            row=row,
+            column=5
+        ).number_format = '#,##0.## "SF"'
+
+        ws.cell(
+            row=row,
+            column=5
+        ).font = Font(
+            bold=True,
+            size=11
+        )
+
+        ws.cell(
+            row=row,
+            column=5
+        ).alignment = Alignment(
+            horizontal="right"
+        )
+
+        row += 2
+
+        # ------------------------------------------------------
+        # AREA HEADER
+        # ------------------------------------------------------
+
+        ws.cell(
+            row=row,
+            column=2,
+            value="AREA"
+        )
+
+        ws.cell(
+            row=row,
+            column=3,
+            value="LENGTH"
+        )
+
+        ws.cell(
+            row=row,
+            column=4,
+            value="WIDTH"
+        )
+
+        ws.cell(
+            row=row,
+            column=5,
+            value="SF"
+        )
+
+        for col in range(2, 6):
+
+            cell = ws.cell(
+                row=row,
+                column=col
+            )
+
+            cell.font = Font(
+                bold=True
+            )
+
+            cell.fill = PatternFill(
+                "solid",
+                fgColor=light_gray
+            )
+
+            cell.alignment = Alignment(
+                horizontal="center"
+            )
+
+        row += 1
+
+        # ------------------------------------------------------
+        # AREA ENTRIES
+        # ------------------------------------------------------
+
+        for e in entries:
+
+            if "area" not in e:
+                continue
+
+            ws.cell(
+                row=row,
+                column=3,
+                value=e["length"]
+            )
+
+            ws.cell(
+                row=row,
+                column=4,
+                value=e["width"]
+            )
+
+            ws.cell(
+                row=row,
+                column=5,
+                value=e["area"]
+            )
+
+            for col in range(3, 6):
+
+                ws.cell(
+                    row=row,
+                    column=col
+                ).number_format = '#,##0.##'
+
+                ws.cell(
+                    row=row,
+                    column=col
+                ).alignment = Alignment(
+                    horizontal="right"
+                )
+
+            row += 1
+
+        # ------------------------------------------------------
+        # DEDUCTION AREAS
+        # ------------------------------------------------------
+
+        if deduction > 0:
+
+            row += 1
+
+            ws.merge_cells(
+                start_row=row,
+                start_column=2,
+                end_row=row,
+                end_column=5
+            )
+
+            ws.cell(
+                row=row,
+                column=2,
+                value="DEDUCTION AREAS"
+            )
+
+            ws.cell(
+                row=row,
+                column=2
+            ).font = Font(
+                bold=True,
+                color="9C0006"
+            )
+
+            ws.cell(
+                row=row,
+                column=2
+            ).fill = PatternFill(
+                "solid",
+                fgColor=light_red
+            )
+
+            row += 1
+
+            for e in entries:
+
+                if "deduction" not in e:
+                    continue
+
+                ws.cell(
+                    row=row,
+                    column=3,
+                    value=e["deduction_length"]
+                )
+
+                ws.cell(
+                    row=row,
+                    column=4,
+                    value=e["deduction_width"]
+                )
+
+                ws.cell(
+                    row=row,
+                    column=5,
+                    value=-e["deduction"]
+                )
+
+                for col in range(3, 6):
+
+                    cell = ws.cell(
+                        row=row,
+                        column=col
+                    )
+
+                    cell.number_format = (
+                        '#,##0.##'
+                    )
+
+                    cell.font = Font(
+                        color="9C0006"
+                    )
+
+                    cell.alignment = Alignment(
+                        horizontal="right"
+                    )
+
+                row += 1
+
+        # ------------------------------------------------------
+        # GROSS / DEDUCTION / TOTAL
+        # ------------------------------------------------------
+
+        row += 1
+
+        summary = [
+            ("GROSS AREA", gross_sf, 'SF'),
+            ("DEDUCTION AREA", -deduction, 'SF'),
+            ("TOTAL SF", total_sf, 'SF')
+        ]
+
+        for label, value, unit in summary:
+
+            ws.cell(
+                row=row,
+                column=4,
+                value=label
+            )
+
+            ws.cell(
+                row=row,
+                column=5,
+                value=value
+            )
+
+            ws.cell(
+                row=row,
+                column=5
+            ).number_format = (
+                '#,##0.## "SF"'
+            )
+
+            ws.cell(
+                row=row,
+                column=4
+            ).font = Font(
+                bold=True
+            )
+
+            ws.cell(
+                row=row,
+                column=5
+            ).font = Font(
+                bold=True
+            )
+
+            ws.cell(
+                row=row,
+                column=4
+            ).alignment = Alignment(
+                horizontal="right"
+            )
+
+            ws.cell(
+                row=row,
+                column=5
+            ).alignment = Alignment(
+                horizontal="right"
+            )
+
+            if label == "TOTAL SF":
+
+                ws.cell(
+                    row=row,
+                    column=4
+                ).fill = PatternFill(
+                    "solid",
+                    fgColor=green
+                )
+
+                ws.cell(
+                    row=row,
+                    column=5
+                ).fill = PatternFill(
+                    "solid",
+                    fgColor=green
+                )
+
+            row += 1
+
+        # ------------------------------------------------------
+        # GALLONS
+        # ------------------------------------------------------
+
+        if total_gal > 0:
+
+            row += 1
+
+            ws.cell(
+                row=row,
+                column=4,
+                value=(
+                    f"{coat_type.upper()} "
+                    f"TOTAL GALLONS"
+                )
+            )
+
+            ws.cell(
+                row=row,
+                column=5,
+                value=total_gal
+            )
+
+            ws.cell(
+                row=row,
+                column=5
+            ).number_format = (
+                '#,##0.00'
+            )
+
+            ws.cell(
+                row=row,
+                column=4
+            ).font = Font(
+                bold=True
+            )
+
+            ws.cell(
+                row=row,
+                column=5
+            ).font = Font(
+                bold=True
+            )
+
+            row += 1
+
+            markup_gal = total_gal * 1.05
+
+            ws.cell(
+                row=row,
+                column=4,
+                value="WITH 5% MARKUP"
+            )
+
+            ws.cell(
+                row=row,
+                column=5,
+                value=markup_gal
+            )
+
+            ws.cell(
+                row=row,
+                column=5
+            ).number_format = (
+                '#,##0.00 "GAL"'
+            )
+
+            ws.cell(
+                row=row,
+                column=4
+            ).font = Font(
+                bold=True
+            )
+
+            ws.cell(
+                row=row,
+                column=5
+            ).font = Font(
+                bold=True
+            )
+
+            row += 1
+
+        # ------------------------------------------------------
+        # OTHER TOTALS
+        # ------------------------------------------------------
+
+        if total_lf > 0:
+
+            row += 1
+
+            ws.cell(
+                row=row,
+                column=4,
+                value="TOTAL LF"
+            )
+
+            ws.cell(
+                row=row,
+                column=5,
+                value=total_lf
+            )
+
+            ws.cell(
+                row=row,
+                column=5
+            ).number_format = (
+                '#,##0.## "LF"'
+            )
+
+            row += 1
+
+        if total_buckets > 0:
+
+            row += 1
+
+            ws.cell(
+                row=row,
+                column=4,
+                value="TOTAL BUCKETS"
+            )
+
+            ws.cell(
+                row=row,
+                column=5,
+                value=total_buckets
+            )
+
+            ws.cell(
+                row=row,
+                column=5
+            ).number_format = (
+                '#,##0.## "BUC"'
+            )
+
+            row += 1
+
+        if total_atons > 0:
+
+            row += 1
+
+            ws.cell(
+                row=row,
+                column=4,
+                value="TOTAL AC TN"
+            )
+
+            ws.cell(
+                row=row,
+                column=5,
+                value=total_atons
+            )
+
+            ws.cell(
+                row=row,
+                column=5
+            ).number_format = (
+                '#,##0.## "TN"'
+            )
+
+            row += 1
+
+            markup = total_atons * 1.05
+
+            ws.cell(
+                row=row,
+                column=4,
+                value="WITH 5% MARKUP"
+            )
+
+            ws.cell(
+                row=row,
+                column=5,
+                value=markup
+            )
+
+            ws.cell(
+                row=row,
+                column=5
+            ).number_format = (
+                '#,##0.## "TN"'
+            )
+
+            row += 1
+
+        if total_btons > 0:
+
+            row += 1
+
+            ws.cell(
+                row=row,
+                column=4,
+                value="TOTAL BASE TN"
+            )
+
+            ws.cell(
+                row=row,
+                column=5,
+                value=total_btons
+            )
+
+            ws.cell(
+                row=row,
+                column=5
+            ).number_format = (
+                '#,##0.## "TN"'
+            )
+
+            row += 1
+
+        if total_yds > 0:
+
+            row += 1
+
+            ws.cell(
+                row=row,
+                column=4,
+                value="TOTAL PCC YDS"
+            )
+
+            ws.cell(
+                row=row,
+                column=5,
+                value=total_yds
+            )
+
+            ws.cell(
+                row=row,
+                column=5
+            ).number_format = (
+                '#,##0.## "YDS"'
+            )
+
+            row += 1
+
+        if total_cyds > 0:
+
+            row += 1
+
+            ws.cell(
+                row=row,
+                column=4,
+                value="TOTAL DIRT CY"
+            )
+
+            ws.cell(
+                row=row,
+                column=5,
+                value=total_cyds
+            )
+
+            ws.cell(
+                row=row,
+                column=5
+            ).number_format = (
+                '#,##0.## "CY"'
+            )
+
+            row += 1
+
+        # Space before next takeoff
+        row += 3
+
+    # ==========================================================
+    # GENERAL FORMATTING
+    # ==========================================================
+
+    for row_cells in ws.iter_rows():
+
+        for cell in row_cells:
+
+            cell.font = Font(
+                name="Arial",
+                size=10,
+                bold=cell.font.bold,
+                color=cell.font.color
+                if cell.font.color
+                else black
+            )
+
+    ws.sheet_view.showGridLines = False
+
+    ws.freeze_panes = "A7"
+
+    # ==========================================================
+    # PRINT SETTINGS
+    # ==========================================================
+
+    ws.page_setup.orientation = "portrait"
+
+    ws.page_setup.fitToWidth = 1
+    ws.page_setup.fitToHeight = 0
+
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+
+    ws.page_margins = PageMargins(
+        left=0.25,
+        right=0.25,
+        top=0.5,
+        bottom=0.5,
+        header=0.2,
+        footer=0.2
+    )
+
+    # ==========================================================
+    # SAVE
+    # ==========================================================
+
+    wb.save(filename)
+
+    print(
+        f"\nExcel file successfully created:"
+        f"\n{filename}"
+    )
+
 def SF(length, width):
     return length * width
+
+def DSF(name):
+    deduction = 0
+
+    while True:
+        length = get_number("\nEnter Length: ")
+        width = get_number("Enter Width: ")
+
+        area = SF(length, width)
+
+        entry = {
+            "deduction_length": length,
+            "deduction_width": width,
+            "deduction": area
+        }
+
+        takeoffs[name].append(entry)
+
+        deduction += area
+
+        print("\nCurrent Deduction Areas:")
+
+        for e in takeoffs[name]:
+            if "deduction" in e:
+                print(
+                    f'{e["deduction_length"]:g} × '
+                    f'{e["deduction_width"]:g} = '
+                    f'{e["deduction"]:g} SF'
+                )
+
+        print("-------------------------")
+        print(f"Total Deduction: {deduction:g} SF")
+
+        while True:
+            another = input(
+                "\nAdd Another Deduction Area? (Y/N): "
+            ).upper()
+
+            if another in ("Y", "N"):
+                break
+
+            print(
+                "\nINVALID SELECTION, "
+                "PLEASE ENTER Y OR N"
+            )
+
+        if another == "N":
+            break
+
+    return deduction
+
+def get_total_area(name):
+    total_area = 0
+
+    for e in takeoffs[name]:
+        if "area" in e:
+            total_area += e["area"]
+
+    return total_area
+
 
 def enter_buckets(name):
 
@@ -124,17 +1099,43 @@ def enter_area(name, crack=None, gallons=None, buckets=None, asphalt=None, base=
                         f'{e["area"]:g} SF'
                     )
 
+        total_area = get_total_area(name)
+        print(f"\nTotal Area: {total_area:g} SF")
+        print("-------------------------")
+
         while True:
             again = input("\nAdd another area? (Y/N): ").upper()
-
-            if again == "Y" or again == "N":
+        
+            if again in ("Y", "N"):
                 break
-
-            print("\nINVALID SELECTION, PLEASE ENTER Y OR N")
-
+        
+            print(
+                "\nINVALID SELECTION, "
+                "PLEASE ENTER Y OR N"
+            )
+        
         if again == "N":
+        
             print("\n-------------------------")
-
+            deduction = 0
+        
+            while True:
+                deduct = input(
+                    "\nAdd Deduction Area? (Y/N): ").upper()
+        
+                if deduct in ("Y", "N"):
+                    break
+        
+                print(
+                    "\nINVALID SELECTION, "
+                    "PLEASE ENTER Y OR N"
+                )
+        
+            if deduct == "Y":
+                deduction = DSF(name)
+            else:
+                deduction = 0
+                    
             total_sf = 0
             total_lf = 0
             total_atons = 0
@@ -143,22 +1144,25 @@ def enter_area(name, crack=None, gallons=None, buckets=None, asphalt=None, base=
             total_cyds = 0
 
             for e in takeoffs[name]:
-                total_sf += e["area"]
+                if "area" in e:
+                    total_sf += e["area"]
 
                 if "lf" in e:
                     total_lf += e["lf"]
 
                 if "atons" in e:
-                    total_atons +=e["atons"]
+                    total_atons += e["atons"]
 
                 if "btons" in e:
-                    total_btons +=e["btons"]
+                    total_btons += e["btons"]
 
                 if "yds" in e:
-                    total_yds +=e["yds"]
-                
+                    total_yds += e["yds"]
+
                 if "cyds" in e:
-                    total_cyds +=e["cyds"]
+                    total_cyds += e["cyds"]
+
+            total_sf -= deduction
 
             print(f"Total SF: {total_sf:g}")
 
@@ -214,6 +1218,7 @@ def enter_area(name, crack=None, gallons=None, buckets=None, asphalt=None, base=
 
             break
 
+
 while True:
     print("\nTakeoff")
     print("==========================")
@@ -226,13 +1231,14 @@ while True:
     print("7. Earthwork")
     print("8. Converter")
     print("9. Summmary")
-    print("10. Reset")
-    print("11. EXIT")
+    print("10. Export to Excel")
+    print("11. Reset")
+    print("12. EXIT")
 
     choice = input("\nSelection > ")
 
 
-    if choice not in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]:
+    if choice not in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]:
         print("\nINVALID SELECTION, TRY AGAIN!")
         continue
 
@@ -406,13 +1412,20 @@ while True:
             coat_type = ""
             reinforcements = ""
             markup = 1.05
+            deduction = 0
 
+            gross_sf = sum(
+                e["area"] for e in entries if "area" in e
+                )
+
+            deduction = sum(
+                e["deduction"] for e in entries if "deduction" in e
+            )
+
+            total_sf = max(gross_sf - deduction, 0)
             # Calculate totals
             for e in entries:
-
-                if "area" in e:
-                    total_sf += e["area"]
-
+  
                 if "lf" in e:
                     total_lf += e["lf"]
 
@@ -438,7 +1451,13 @@ while True:
                 if "reinforcements" in e:
                     reinforcements = e["reinforcements"]
 
-            print("-------------------------")
+            #gross_sf = total_sf
+            #total_sf = gross_sf - deduction
+
+            #if total_sf < 0:
+                #total_sf = 0
+
+            #print("-------------------------")
 
             # Title
             if name == "Construct Asphalt Paving\n":
@@ -446,7 +1465,7 @@ while True:
                 inch = entries[0].get("asphalt_inch", 0)
                 print(
                     f"\nConstruct {inch:g}\" Asphalt Paving".ljust(35)
-                    + f"{total_sf:g} SF"
+                    + f"{gross_sf:g} SF"
                 )
 
             elif name == "Construct Asphalt Over Base\n":
@@ -456,7 +1475,7 @@ while True:
 
                 print(
                     f"\nConstruct {asphalt_inch:g}\" Asphalt Over {base_inch:g}\" Base".ljust(35)
-                    + f"{total_sf:g} SF"
+                    + f"{gross_sf:g} SF"
                 )
 
             elif name == "Apply Seal Coat\n":
@@ -464,7 +1483,7 @@ while True:
                 coat_type = entries[0].get("coat", "")
                 print(
                     f"\nApply {coat_type} Seal Coat".ljust(35)
-                    + f"{total_sf:g} SF"
+                    + f"{gross_sf:g} SF"
                 )
 
             elif name == "Hot Rubberized CrackFill\n":
@@ -479,7 +1498,7 @@ while True:
                 inch = entries[0].get("concrete_inch", 0)
                 print(
                     f"\nConstruct {inch:g}\" PCC Walkway".ljust(35)
-                    + f"{total_sf:g} SF"
+                    + f"{gross_sf:g} SF"
                 )
 
             else:
@@ -491,7 +1510,21 @@ while True:
                     print(
                         f'{e["length"]:g} × {e["width"]:g} = '
                         f'{e["area"]:g} SF'
-                    )   
+                    )  
+
+            if deduction > 0:
+                print("\nDeduction Areas:")
+                for e in entries:
+                    if "deduction" in e:
+                        print(
+                            f'{e["deduction_length"]:g} × '
+                            f'{e["deduction_width"]:g} = '
+                            f'-{e["deduction"]:g} SF'
+                        )
+
+            if deduction > 0:
+                print(f"\nGross Area: {gross_sf:g} SF")
+                print(f"Deduction Area: -{deduction:g} SF")
 
             # Totals
             if total_sf > 0:
@@ -569,6 +1602,9 @@ while True:
         #break
 
     elif choice == "10":
+        export_to_excel()
+
+    elif choice == "11":
 
         confirm = input("\nReset all takeoffs? (Y/N): ").upper()
 
@@ -583,7 +1619,7 @@ while True:
         else:
             print("\nReset cancelled.")
 
-    elif choice == "11":
+    elif choice == "12":
 
         print("\nExisting...\n")
 
