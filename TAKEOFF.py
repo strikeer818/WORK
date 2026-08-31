@@ -4,6 +4,8 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.page import PageMargins
 from datetime import datetime
 
+BOLD = "\033[1m"
+RESET = "\033[0m"
 
 takeoffs = {
     "Hot Rubberized CrackFill\n": [],
@@ -1122,6 +1124,7 @@ def enter_area(name, crack=None, gallons=None, buckets=None, asphalt=None, base=
             while True:
                 deduct = input(
                     "\nAdd Deduction Area? (Y/N): ").upper()
+                print("\n-------------------------")
         
                 if deduct in ("Y", "N"):
                     break
@@ -1300,7 +1303,7 @@ while True:
         used_selections.add(choice)
 
         enter_buckets(
-            "\nRe-Stripe Existing Layout\n"
+            f"Re-Stripe Existing Layout\n"
         )
 
     elif choice == "4":
@@ -1464,7 +1467,7 @@ while True:
 
                 inch = entries[0].get("asphalt_inch", 0)
                 print(
-                    f"\nConstruct {inch:g}\" Asphalt Paving".ljust(35)
+                    f"\n{BOLD}Construct {inch:g}\" Asphalt Paving{RESET}".ljust(35)
                     + f"{gross_sf:g} SF"
                 )
 
@@ -1474,7 +1477,7 @@ while True:
                 base_inch = entries[0].get("base_inch", 0)
 
                 print(
-                    f"\nConstruct {asphalt_inch:g}\" Asphalt Over {base_inch:g}\" Base".ljust(35)
+                    f"\n{BOLD}Construct {asphalt_inch:g}\" Asphalt Over {base_inch:g}\" Base{RESET}".ljust(35)
                     + f"{gross_sf:g} SF"
                 )
 
@@ -1482,7 +1485,7 @@ while True:
 
                 coat_type = entries[0].get("coat", "")
                 print(
-                    f"\nApply {coat_type} Seal Coat".ljust(35)
+                    f"\n{BOLD}Apply {coat_type} Seal Coat{RESET}".ljust(35)
                     + f"{gross_sf:g} SF"
                 )
 
@@ -1490,30 +1493,40 @@ while True:
 
                 crack_ft = entries[0].get("crack_ft", 0)
                 print(
-                    f"\nHot Rubberized CrackFill @ Every {crack_ft:g} FT"
+                    f"\n{BOLD}Hot Rubberized CrackFill @ Every {crack_ft:g} FT{RESET}"
                 )
 
             elif name == "Construct PCC Walkway\n":
 
                 inch = entries[0].get("concrete_inch", 0)
                 print(
-                    f"\nConstruct {inch:g}\" PCC Walkway".ljust(35)
+                    f"\n{BOLD}Construct {inch:g}\" PCC Walkway{RESET}".ljust(35)
                     + f"{gross_sf:g} SF"
+                )
+
+            elif name == "Re-Stripe Existing Layout\n":
+                print(
+                    f"\n{BOLD}Re-Stripe Existing Layout{RESET}"
                 )
 
             else:
                 print(f"\n{name.strip()}")
 
             # Print every takeoff
-            for e in entries:
-                if "area" in e:
-                    print(
-                        f'{e["length"]:g} × {e["width"]:g} = '
-                        f'{e["area"]:g} SF'
-                    )  
+            has_area = any("area" in e for e in entries)
+
+            if has_area:
+                print(f"Areas\n")
+                for e in entries:
+                    if "area" in e:
+                        print(
+                            f'{e["length"]:g} × '
+                            f'{e["width"]:g} = '
+                            f'{e["area"]:g} SF'
+                        )
 
             if deduction > 0:
-                print("\nDeduction Areas:")
+                print(f"\nDeduction Areas:")
                 for e in entries:
                     if "deduction" in e:
                         print(
