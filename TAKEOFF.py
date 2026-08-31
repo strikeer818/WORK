@@ -1586,7 +1586,7 @@ while True:
                     ]
 
                     print(
-                        "   ".join(
+                        "           ".join(
                             f'{e["length"]:g} × '
                             f'{e["width"]:g} = '
                             f'{e["area"]:g} SF'
@@ -1610,7 +1610,7 @@ while True:
                     ]
 
                     print(
-                        "   ".join(
+                        "           ".join(
                             f'{e["deduction_length"]:g} × '
                             f'{e["deduction_width"]:g} = '
                             f'-{e["deduction"]:g} SF'
