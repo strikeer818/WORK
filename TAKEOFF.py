@@ -7,6 +7,16 @@ from datetime import datetime
 BOLD = "\033[1m"
 RESET = "\033[0m"
 
+#print("""
+#██████╗ ███████╗       ███████╗████████╗██████╗ ██╗██████╗ ███████╗
+#██╔══██╗██╔════╝       ██╔════╝╚══██╔══╝██╔══██╗██║██╔══██╗██╔════╝
+#██████╔╝█████╗         ███████╗   ██║   ██████╔╝██║██████╔╝█████╗
+#██╔══██╗██╔══╝         ╚════██║   ██║   ██╔══██╗██║██╔═══╝ ██╔══╝
+#██████╔╝███████╗       ███████║   ██║   ██║  ██║██║██║     ███████╗
+#╚═════╝ ╚══════╝       ╚══════╝   ╚═╝   ╚═╝  ╚═╝╚═╝╚═╝     ╚══════╝
+#""")
+
+
 takeoffs = {
     "Hot Rubberized CrackFill\n": [],
     "Apply Seal Coat\n": [],
@@ -965,7 +975,7 @@ def DSF(name):
 
         while True:
             another = input(
-                "\nAdd Another Deduction Area? (Y/N): "
+                "Add Another Deduction Area? (Y/N): "
             ).upper()
 
             if another in ("Y", "N"):
@@ -1118,12 +1128,12 @@ def enter_area(name, crack=None, gallons=None, buckets=None, asphalt=None, base=
         
         if again == "N":
         
-            print("\n-------------------------")
+            #print("\n-------------------------")
             deduction = 0
         
             while True:
                 deduct = input(
-                    "\nAdd Deduction Area? (Y/N): ").upper()
+                    "Add Deduction Area? (Y/N): ").upper()
                 print("\n-------------------------")
         
                 if deduct in ("Y", "N"):
@@ -1223,8 +1233,17 @@ def enter_area(name, crack=None, gallons=None, buckets=None, asphalt=None, base=
 
 
 while True:
-    print("\nTakeoff")
-    print("==========================")
+    print("""\n
+ ███████████           █████                           ██████     ██████ 
+░█░░░███░░░█          ░░███                           ███░░███   ███░░███
+░   ░███  ░   ██████   ░███ █████  ██████   ██████   ░███ ░░░   ░███ ░░░ 
+    ░███     ░░░░░███  ░███░░███  ███░░███ ███░░███ ███████    ███████   
+    ░███      ███████  ░██████░  ░███████ ░███ ░███░░░███░    ░░░███░    
+    ░███     ███░░███  ░███░░███ ░███░░░  ░███ ░███  ░███       ░███     
+    █████   ░░████████ ████ █████░░██████ ░░██████   █████      █████    
+   ░░░░░     ░░░░░░░░ ░░░░ ░░░░░  ░░░░░░   ░░░░░░   ░░░░░      ░░░░░                                                                                                   
+    """)
+    print("=========================================================================")
     print("1. Hot Rubberized CrackFill")
     print("2. Apply Seal Coat")
     print("3. Re-Stripe Existing Layout")
@@ -1468,7 +1487,7 @@ while True:
                 inch = entries[0].get("asphalt_inch", 0)
                 print(
                     f"\n{BOLD}Construct {inch:g}\" Asphalt Paving{RESET}".ljust(35)
-                    + f"{gross_sf:g} SF"
+                    + f"{BOLD}{gross_sf:g} SF{RESET}"
                 )
 
             elif name == "Construct Asphalt Over Base\n":
@@ -1478,7 +1497,7 @@ while True:
 
                 print(
                     f"\n{BOLD}Construct {asphalt_inch:g}\" Asphalt Over {base_inch:g}\" Base{RESET}".ljust(35)
-                    + f"{gross_sf:g} SF"
+                    + f"{BOLD}{gross_sf:g} SF{RESET}"
                 )
 
             elif name == "Apply Seal Coat\n":
@@ -1486,7 +1505,7 @@ while True:
                 coat_type = entries[0].get("coat", "")
                 print(
                     f"\n{BOLD}Apply {coat_type} Seal Coat{RESET}".ljust(35)
-                    + f"{gross_sf:g} SF"
+                    + f"{BOLD}{gross_sf:g} SF{RESET}"
                 )
 
             elif name == "Hot Rubberized CrackFill\n":
@@ -1501,7 +1520,7 @@ while True:
                 inch = entries[0].get("concrete_inch", 0)
                 print(
                     f"\n{BOLD}Construct {inch:g}\" PCC Walkway{RESET}".ljust(35)
-                    + f"{gross_sf:g} SF"
+                    + f"{BOLD}{gross_sf:g} SF{RESET}"
                 )
 
             elif name == "Re-Stripe Existing Layout\n":
@@ -1516,7 +1535,7 @@ while True:
             has_area = any("area" in e for e in entries)
 
             if has_area:
-                print(f"Areas\n")
+                print(f"Areas")
                 for e in entries:
                     if "area" in e:
                         print(
@@ -1550,7 +1569,7 @@ while True:
                 markup_gal = total_gal * markup
                 print(
                     f"{coat_type} Total Gallons: "
-                    f"{total_gal:g} ----> {markup_gal:g} gal"
+                    f"{total_gal:g} ----> {BOLD}{markup_gal:g} gal{RESET}"
                 )
 
             if total_buckets > 0:
@@ -1560,21 +1579,21 @@ while True:
                 markup_atons = total_atons * markup
                 print(
                     f"Total AC TNs: "
-                    f"{total_atons:g} ----> {markup_atons:g} TNs"
+                    f"{total_atons:g} ----> {BOLD}{markup_atons:g} TNs{RESET}"
                 )
 
             if total_btons > 0:
                 markup_btons = total_btons * markup
                 print(
                     f"Total BASE TNs: "
-                    f"{total_btons:g} ----> {markup_btons:g} TNs"
+                    f"{total_btons:g} ----> {BOLD}{markup_btons:g} TNs{RESET}"
                 )
 
             if total_yds > 0:
                 markup_yds = total_yds * markup
                 print(
                     f"Total PCC yds: "
-                    f"{total_yds:g} ----> {markup_yds:g} yd"
+                    f"{total_yds:g} ----> {BOLD}{markup_yds:g} yd{RESET}"
                 )
 
                 if reinforcements == "Rebar":
@@ -1583,7 +1602,7 @@ while True:
 
                     print(
                         f"Rebar: "
-                        f"{rebar:g} ----> {markup_rebar:g} ea #4 Rebar"
+                        f"{rebar:g} ----> {BOLD}{markup_rebar:g} ea #4 Rebar{RESET}"
                     )
 
                 elif reinforcements == "Wiremesh":
@@ -1595,19 +1614,19 @@ while True:
 
                     print(
                         f"Wiremesh Rolls: "
-                        f"{rolls:g} ----> {markup_rolls:g} rolls"
+                        f"{rolls:g} ----> {BOLD}{markup_rolls:g} rolls{RESET}"
                     )
 
                     print(
                         f"Wiremesh Sheets: "
-                        f"{sheets:g} ----> {markup_sheets:g} shts"
+                        f"{sheets:g} ----> {BOLD}{markup_sheets:g} shts{RESET}"
                     )
 
             if total_cyds > 0:
                 markup_cyds = total_cyds * markup
                 print(
                     f"Total Dirt cyds: "
-                    f"{total_cyds:g} ----> {markup_cyds:g} cy"
+                    f"{total_cyds:g} ----> {BOLD}{markup_cyds:g} cy{RESET}"
                 )
 
         print("\n====================================")
