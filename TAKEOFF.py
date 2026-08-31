@@ -1453,7 +1453,7 @@ while True:
 
     # Exit Summary
     elif choice == "9":
-        print("\n========== TAKEOFF SUMMARY ==========")
+        print("\n==============================================| TAKEOFF SUMMARY |==============================================")
 
         for name, entries in takeoffs.items():
 
@@ -1693,7 +1693,7 @@ while True:
                     f"{total_cyds:g} ----> {BOLD}{markup_cyds:g} cy{RESET}"
                 )
 
-        print("\n====================================")
+        print("\n===============================================================================================================")
         #print("Exiting...")
         #break
 
