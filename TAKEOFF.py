@@ -962,16 +962,35 @@ def DSF(name):
 
         print("\nCurrent Deduction Areas:")
 
-        for e in takeoffs[name]:
-            if "deduction" in e:
-                print(
-                    f'{e["deduction_length"]:g} × '
-                    f'{e["deduction_width"]:g} = '
-                    f'{e["deduction"]:g} SF'
-                )
+        area_entries = [
+            e for e in takeoffs[name] 
+            if "deduction" in e
+        ]
+    
+        item_per_row = 4
+    
+        for i in range(0, len(area_entries), item_per_row):
+    
+            row_entries = area_entries[
+                i:i + item_per_row
+            ]
+    
+            output = []
 
-        print("-------------------------")
-        print(f"Total Deduction: {deduction:g} SF")
+            for e in row_entries:
+                if "deduction" in e:
+                    text = (
+                        f'{e["deduction_length"]:g} × '
+                        f'{e["deduction_width"]:g} = '
+                        f'{e["deduction"]:g} SF'
+                    )
+
+                output.append(text)
+
+            print("          ".join(output))
+
+        print("\n-------------------------\n")
+        print(f"Total Deduction: {deduction:g} SF\n")
 
         while True:
             another = input(
@@ -1069,51 +1088,69 @@ def enter_area(name, crack=None, gallons=None, buckets=None, asphalt=None, base=
 
         print("\nCurrent Areas:")
 
-        for e in takeoffs[name]:
-            if "lf" in e:
-                print(
-                    f'{e["length"]:g} × {e["width"]:g} = '
-                    f'{e["area"]:g} SF    '
-                    f'{e["lf"]:g} LF'
-                )
+        area_entries = [
+            e for e in takeoffs[name] 
+            if "area" in e
+        ]
 
-            else:
-                if "atons" in e:
-                    print(
-                        f'{e["length"]:g} × {e["width"]:g} = '
-                        f'{e["area"]:g} SF    '
-                        f'{e["atons"]:g} TN'
-                    )
-                elif "btons" in e:
-                    print(
-                        f'{e["length"]:g} × {e["width"]:g} = '
-                        f'{e["area"]:g} SF    '
-                        f'{e["btons"]:g} TN'
-                    )
+        item_per_row = 4
 
-                elif "yds" in e:
-                    print(
-                        f'{e["length"]:g} × {e["width"]:g} = '
-                        f'{e["area"]:g} SF    '
-                        f'{e["yds"]:g} yds'
-                    )
-                
-                elif "cyds" in e:
-                    print(
-                        f'{e["length"]:g} × {e["width"]:g} = '
-                        f'{e["area"]:g} SF    '
-                        f'{e["cyds"]:g} cy'
-                    )
+        for i in range(0, len(area_entries), item_per_row):
 
+            row_entries = area_entries[
+                i:i + item_per_row
+            ]
+
+            output = []
+
+            for e in row_entries:
+                if "lf" in e:
+                    text = (
+                        f'{e["length"]:g} × {e["width"]:g} = '
+                        f'{e["area"]:g} SF    '
+                        f'{e["lf"]:g} LF'
+                    )
                 else:
-                    print(
-                        f'{e["length"]:g} × {e["width"]:g} = '
-                        f'{e["area"]:g} SF'
-                    )
+                    if "atons" in e:
+                        text = (
+                            f'{e["length"]:g} × {e["width"]:g} = '
+                            f'{e["area"]:g} SF    '
+                            f'{e["atons"]:g} TN'
+                        )
+                    elif "btons" in e:
+                        text = (
+                            f'{e["length"]:g} × {e["width"]:g} = '
+                            f'{e["area"]:g} SF    '
+                            f'{e["btons"]:g} TN'
+                        )
+
+                    elif "yds" in e:
+                        text = (
+                            f'{e["length"]:g} × {e["width"]:g} = '
+                            f'{e["area"]:g} SF    '
+                            f'{e["yds"]:g} yds'
+                        )
+                    
+                    elif "cyds" in e:
+                        text = (
+                            f'{e["length"]:g} × {e["width"]:g} = '
+                            f'{e["area"]:g} SF    '
+                            f'{e["cyds"]:g} cy'
+                        )
+
+                    else:
+                        text = (
+                            f'{e["length"]:g} × {e["width"]:g} = '
+                            f'{e["area"]:g} SF'
+                        )
+
+                output.append(text)
+
+            print("          ".join(output))
 
         total_area = get_total_area(name)
         print(f"\nTotal Area: {total_area:g} SF")
-        print("-------------------------")
+        print("\n-------------------------")
 
         while True:
             again = input("\nAdd another area? (Y/N): ").upper()
@@ -1177,16 +1214,16 @@ def enter_area(name, crack=None, gallons=None, buckets=None, asphalt=None, base=
 
             total_sf -= deduction
 
-            print(f"Total SF: {total_sf:g}")
+            print(f"\nTotal SF: {total_sf:g}")
 
             if total_lf > 0:
                 print(f"Total LF: {total_lf:g}")
 
             if total_atons > 0:
-                print(f"Total TNs: {total_atons:g}")
+                print(f"\nTotal TNs: {total_atons:g}")
 
             if total_btons > 0:
-                print(f"Total TNs: {total_btons:g}")
+                print(f"\nTotal TNs: {total_btons:g}")
 
             if total_yds > 0 and reinforcements is not None:
                 if reinforcements == "Rebar":
@@ -1535,24 +1572,51 @@ while True:
             has_area = any("area" in e for e in entries)
 
             if has_area:
-                print(f"Areas")
-                for e in entries:
-                    if "area" in e:
-                        print(
+                print(f"Areas:")
+
+                area_entries = [
+                    e for e in entries 
+                    if "area" in e]
+
+                items_per_row = 4
+
+                for i in range(0, len(area_entries), items_per_row):
+                    row_entries = area_entries[
+                        i:i + items_per_row
+                    ]
+
+                    print(
+                        "   ".join(
                             f'{e["length"]:g} × '
                             f'{e["width"]:g} = '
                             f'{e["area"]:g} SF'
-                        )
+                            for e in row_entries
+                            ) 
+                    )
 
             if deduction > 0:
                 print(f"\nDeduction Areas:")
-                for e in entries:
-                    if "deduction" in e:
-                        print(
+
+                area_entries = [
+                    e for e in entries 
+                    if "deduction" in e
+                ]
+
+                items_per_row = 4
+
+                for i in range(0, len(area_entries), items_per_row):
+                    row_entries = area_entries[
+                        i:i + items_per_row
+                    ]
+
+                    print(
+                        "   ".join(
                             f'{e["deduction_length"]:g} × '
                             f'{e["deduction_width"]:g} = '
                             f'-{e["deduction"]:g} SF'
+                            for e in row_entries
                         )
+                    )
 
             if deduction > 0:
                 print(f"\nGross Area: {gross_sf:g} SF")
