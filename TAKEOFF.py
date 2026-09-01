@@ -3,6 +3,7 @@ from openpyxl.styles import Font, PatternFill, Border, Side, Alignment
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.page import PageMargins
 from datetime import datetime
+import math
 
 BOLD = "\033[1m"
 RESET = "\033[0m"
@@ -941,7 +942,7 @@ def export_to_excel():
 def SF(length, width):
     return length * width
 
-def DSF(name):
+def DSF(name, crack_ft=None):
     deduction = 0
 
     while True:
@@ -955,6 +956,9 @@ def DSF(name):
             "deduction_width": width,
             "deduction": area
         }
+
+        if crack_ft is not None:
+            entry["crack_ft"] = crack_ft
 
         takeoffs[name].append(entry)
 
@@ -1044,7 +1048,23 @@ def get_number(prompt):
         except ValueError:
             print("Please enter numbers only.")
 
-def enter_area(name, crack=None, gallons=None, buckets=None, asphalt=None, base=None, concrete=None, dirt=None, reinforcements=None):
+def enter_area(
+        name, 
+        crack=None, 
+        gallons=None, 
+        buckets=None, 
+        asphalt=None, 
+        base=None, 
+        concrete=None, 
+        dirt=None, 
+        reinforcements=None,
+        crack_width=None,
+        crack_depth=None,
+        overband_width=None,
+        overband_thickness=None,
+        product=None,
+        box_size=None,
+    ):
 
     while True:
 
@@ -1063,6 +1083,14 @@ def enter_area(name, crack=None, gallons=None, buckets=None, asphalt=None, base=
         if crack is not None:
             entry["lf"] = (length / crack) * width * 2
             entry["crack_ft"] = crack
+
+            # Store crack sealant dimensions
+            entry["crack_width"] = crack_width
+            entry["crack_depth"] = crack_depth
+            entry["overband_width"] = overband_width
+            entry["overband_thickness"] = overband_thickness
+            entry["product"] = product
+            entry["box_size"] = box_size
 
         if buckets is not None:
             entry["buckets"] = buckets
@@ -1182,7 +1210,7 @@ def enter_area(name, crack=None, gallons=None, buckets=None, asphalt=None, base=
                 )
         
             if deduct == "Y":
-                deduction = DSF(name)
+                deduction = DSF(name, crack)
             else:
                 deduction = 0
                     
@@ -1253,11 +1281,11 @@ def enter_area(name, crack=None, gallons=None, buckets=None, asphalt=None, base=
                     coat2 = (total_sf / 1000) * gallons[1]
 
                     total_gallons = coat1 + coat2
-                    coat_type = "Two Coat"
+                    coat_type = "TWO COAT"
 
                 else:
                     total_gallons = (total_sf / 1000) * gallons
-                    coat_type = "One Coat"
+                    coat_type = "ONE COAT"
 
                 # Save gallon information
                 for e in takeoffs[name]:
@@ -1284,12 +1312,12 @@ while True:
     print("1. Hot Rubberized CrackFill")
     print("2. Apply Seal Coat")
     print("3. Re-Stripe Existing Layout")
-    print("4. Construct Asphalt paving")
+    print("4. Construct Asphalt Paving")
     print("5. Construct Asphalt Over Base")
     print("6. Construct PCC Walkway")
     print("7. Earthwork")
     print("8. Converter")
-    print("9. Summmary")
+    print("9. Summary")
     print("10. Export to Excel")
     print("11. Reset")
     print("12. EXIT")
@@ -1301,19 +1329,77 @@ while True:
         print("\nINVALID SELECTION, TRY AGAIN!")
         continue
 
-    if choice in used_selections:
-        print("\nYOU ALREADY SELECTED THIS")
-        continue
+    #ADD WHERE THEY CANT SELECT THE SAME ANYMORE
+    #if choice in used_selections:
+    #    print("\nYOU ALREADY SELECTED THIS")
+    #    continue
 
     # Hot Rubberized CrackFill
+    #if choice == "1":
+    #    used_selections.add(choice)
+    #    crack = get_number("\nEnter ft every crack: ")
+    #
+    #    enter_area(
+    #        "Hot Rubberized CrackFill\n",
+    #        crack=crack
+    #    )
+
     if choice == "1":
         used_selections.add(choice)
+
         crack = get_number("\nEnter ft every crack: ")
+
+        print("\nCRACK SEALANT PRODUCT")
+        print("====================")
+        print("1. Mastic D")
+        print("2. Elasoflex 670")
+
+        while True:
+            product_choice = input("\nSelection > ")
+
+            if product_choice == "1":
+                product = "Mastic D"
+                box_size = 31
+                break
+
+            elif product_choice == "2":
+                product = "Elasoflex 670"
+                box_size = 21
+                break
+
+            else:
+                print("\nINVALID SELECTION, TRY AGAIN!")
+
+        print("\nCRACK SEALANT CALCULATION")
+        print("=========================")
+
+        crack_width = get_number(
+            'Crack Width (in): '
+        )
+
+        crack_depth = get_number(
+            'Crack Depth (in): '
+        )
+
+        overband_width = get_number(
+            'Overband Width (in): '
+        )
+
+        overband_thickness = get_number(
+            'Overband Thickness (in): '
+        )
 
         enter_area(
             "Hot Rubberized CrackFill\n",
-            crack=crack
+            crack=crack,
+            crack_width=crack_width,
+            crack_depth=crack_depth,
+            overband_width=overband_width,
+            overband_thickness=overband_thickness,
+            product=product,
+            box_size=box_size
         )
+
 
     # Apply Seal Coat
     elif choice == "2":
@@ -1523,8 +1609,8 @@ while True:
 
                 inch = entries[0].get("asphalt_inch", 0)
                 print(
-                    f"\n{BOLD}Construct {inch:g}\" Asphalt Paving{RESET}".ljust(35)
-                    + f"{BOLD}{gross_sf:g} SF{RESET}"
+                    f"\n{BOLD}CONSTRUCT {inch:g}\" ASPHALT PAVING{RESET}     ".ljust(35)
+                    + f"{BOLD}{gross_sf:g} SF{RESET}\n"
                 )
 
             elif name == "Construct Asphalt Over Base\n":
@@ -1533,50 +1619,196 @@ while True:
                 base_inch = entries[0].get("base_inch", 0)
 
                 print(
-                    f"\n{BOLD}Construct {asphalt_inch:g}\" Asphalt Over {base_inch:g}\" Base{RESET}".ljust(35)
-                    + f"{BOLD}{gross_sf:g} SF{RESET}"
+                    f"\n{BOLD}CONSTRUCT {asphalt_inch:g}\" ASPHALT OVER {base_inch:g}\" BASE{RESET}.    ".ljust(35)
+                    + f"{BOLD}{gross_sf:g} SF{RESET}\n"
                 )
 
             elif name == "Apply Seal Coat\n":
 
                 coat_type = entries[0].get("coat", "")
                 print(
-                    f"\n{BOLD}Apply {coat_type} Seal Coat{RESET}".ljust(35)
-                    + f"{BOLD}{gross_sf:g} SF{RESET}"
+                    f"\n{BOLD}APPLY {coat_type} SEAL COAT{RESET}    ".ljust(35)
+                    + f"{BOLD}{gross_sf:g} SF{RESET}\n"
                 )
 
             elif name == "Hot Rubberized CrackFill\n":
 
-                crack_ft = entries[0].get("crack_ft", 0)
-                print(
-                    f"\n{BOLD}Hot Rubberized CrackFill @ Every {crack_ft:g} FT{RESET}"
-                )
+                #crack_ft = entries[0].get("crack_ft", 0)
+                #print(
+                #    f"\n{BOLD}Hot Rubberized CrackFill @ Every {crack_ft:g} FT{RESET}"
+                #)
+                print(f"\n{BOLD}HOT RUBBERIZED CRACKFILL{RESET}")
+
+                crack_groups = {}
+
+                for e in entries:
+                    if "area" not in e:
+                        continue
+
+                    crack_ft = e.get("crack_ft", 0)
+
+                    if crack_ft not in crack_groups:
+                        crack_groups[crack_ft] = []
+
+                    crack_groups[crack_ft].append(e)
+
+                # Print each crack spacing
+                for crack_ft, group in crack_groups.items():
+                    print(
+                        f"\n  {BOLD}Every {crack_ft:g} FT{RESET}"
+                    )
+
+                    group_sf = 0
+                    group_lf = 0
+                    group_deduction = 0
+
+                    # -----------------------------
+                    # AREA
+                    # -----------------------------
+
+                    print("     Area:")
+                    for e in group:
+                        group_sf += e["area"]
+                        group_lf += e["lf"]
+                        print(
+                            f'       {e["length"]:g} × '
+                            f'{e["width"]:g} = '
+                            f'{e["area"]:g} SF    '
+                            f'{e["lf"]:g} LF'
+                        )
+
+                    # -----------------------------
+                    # DEDUCTIONS
+                    # -----------------------------
+
+                    deduction_group = [
+                        e for e in entries
+                        if "deduction" in e
+                        and e.get("crack_ft") == crack_ft
+                    ]
+                    if deduction_group:
+                        print("\n     Deductions:")
+                        for e in deduction_group:
+                            group_deduction += e["deduction"]
+                            print(
+                                f'        {e["deduction_length"]:g} × '
+                                f'{e["deduction_width"]:g} = '
+                                f'-{e["deduction"]:g} SF'
+                            )
+
+                    # -----------------------------
+                    # TOTALS
+                    # -----------------------------
+
+                    group_total_sf = max(
+                        group_sf - group_deduction,
+                        0
+                    )
+                    print(
+                        f"\n     Total SF: "
+                        f"{group_total_sf:g} SF"
+                    )
+                    print(
+                        f"     Total LF: "
+                        f"{group_lf:g} LF"
+                    )
+                    # -----------------------------
+                    # CRACKFILL MATERIAL CALCULATION
+                    # -----------------------------
+
+                    # Use dimensions from the first
+                    # area in this crack spacing group
+                    crack_width = group[0].get(
+                        "crack_width", 0
+                    )
+                    crack_depth = group[0].get(
+                        "crack_depth", 0
+                    )
+                    overband_width = group[0].get(
+                        "overband_width", 0
+                    )
+                    overband_thickness = group[0].get(
+                        "overband_thickness", 0
+                    )
+
+                    # Material density
+                    density = 80
+                    # Flush Fill
+                    flush_fill = (
+                        group_lf
+                        * crack_width
+                        * crack_depth
+                        / 144
+                        * density
+                    )
+                    # Overband
+                    overband = (
+                        group_lf
+                        * overband_width
+                        * overband_thickness
+                        / 144
+                        * density
+                    )
+                    total_material = (
+                        flush_fill
+                        + overband
+                    )
+                    print(
+                        f"\n     Flush Fill: "
+                        f"{flush_fill:,.2f} LB"
+                    )
+                    print(
+                        f"     Overband:   "
+                        f"{overband:,.2f} LB"
+                    )
+                    print(
+                        f"     TOTAL:      "
+                        f"{total_material:,.2f} LB"
+                    )
+
+                    box_count = math.ceil(
+                        total_material / group[0]["box_size"]
+                    )
+
+                    print(
+                        f"\n     {BOLD}PRODUCT: {group[0]['product']}{RESET}"
+                    )
+
+                    markup_box = math.ceil(box_count * 1.05)
+                    
+                    print(
+                        f"     {BOLD}TOTAL BOX: {box_count} -----------> {markup_box}BOXES{RESET}"
+                    )
 
             elif name == "Construct PCC Walkway\n":
 
                 inch = entries[0].get("concrete_inch", 0)
                 print(
-                    f"\n{BOLD}Construct {inch:g}\" PCC Walkway{RESET}".ljust(35)
-                    + f"{BOLD}{gross_sf:g} SF{RESET}"
+                    f"\n{BOLD}CONSTRUCT {inch:g}\" PCC WALKWAY{RESET}".ljust(35)
+                    + f"{BOLD}{gross_sf:g} SF{RESET}\n"
                 )
 
             elif name == "Re-Stripe Existing Layout\n":
                 print(
-                    f"\n{BOLD}Re-Stripe Existing Layout{RESET}"
+                    f"\n{BOLD}RE-STRIPE EXISTING LAYOUT{RESET}\n"
                 )
 
             else:
                 print(f"\n{name.strip()}")
 
             # Print every takeoff
-            has_area = any("area" in e for e in entries)
+            has_area = (
+                any("area" in e for e in entries)
+                and name != "Hot Rubberized CrackFill\n"
+            )
 
             if has_area:
                 print(f"Areas:")
 
                 area_entries = [
                     e for e in entries 
-                    if "area" in e]
+                    if "area" in e
+                ]
 
                 items_per_row = 4
 
@@ -1587,14 +1819,14 @@ while True:
 
                     print(
                         "           ".join(
-                            f'{e["length"]:g} × '
+                            f'  {e["length"]:g} × '
                             f'{e["width"]:g} = '
                             f'{e["area"]:g} SF'
                             for e in row_entries
                             ) 
                     )
 
-            if deduction > 0:
+            if deduction > 0 and name != "Hot Rubberized CrackFill\n":
                 print(f"\nDeduction Areas:")
 
                 area_entries = [
@@ -1611,29 +1843,30 @@ while True:
 
                     print(
                         "           ".join(
-                            f'{e["deduction_length"]:g} × '
+                            f'  {e["deduction_length"]:g} × '
                             f'{e["deduction_width"]:g} = '
                             f'-{e["deduction"]:g} SF'
                             for e in row_entries
                         )
                     )
 
-            if deduction > 0:
+            if deduction > 0 and name != "Hot Rubberized CrackFill\n":
                 print(f"\nGross Area: {gross_sf:g} SF")
                 print(f"Deduction Area: -{deduction:g} SF")
 
             # Totals
-            if total_sf > 0:
-                print(f"\nTotal SF: {total_sf:g} SF")
+            if name != "Hot Rubberized CrackFill\n":
+                if total_sf > 0:
+                    print(f"\nTotal SF: {total_sf:g} SF")
 
-            if total_lf > 0:
-                print(f"Total LF: {total_lf:g} LF")
+                if total_lf > 0:
+                    print(f"Total LF: {total_lf:g} LF")
 
             if total_gal > 0:
                 markup_gal = total_gal * markup
                 print(
                     f"{coat_type} Total Gallons: "
-                    f"{total_gal:g} ----> {BOLD}{markup_gal:g} gal{RESET}"
+                    f"{total_gal:g} ----> {BOLD}{markup_gal:g} GAL{RESET}"
                 )
 
             if total_buckets > 0:
