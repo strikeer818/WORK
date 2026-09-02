@@ -30,6 +30,252 @@ takeoffs = {
 
 }
 used_selections = set()
+area_library = []
+
+def save_area(source_name, length, width, area):
+    area_library.append({
+        "source": source_name.strip(),
+        "length": length,
+        "width": width,
+        "area": area
+    })
+
+def reuse_existing_areas(
+    target_name,
+    crack=None,
+    gallons=None,
+    asphalt=None,
+    base=None,
+    concrete=None,
+    dirt=None,
+    reinforcements=None,
+    crack_width=None,
+    crack_depth=None,
+    overband_width=None,
+    overband_thickness=None,
+    product=None,
+    box_size=None
+):
+
+    if not area_library:
+        print("\nNO EXISTING AREAS AVAILABLE.")
+        return False
+
+    print("\nAVAILABLE AREAS")
+    print("================")
+
+    # Group areas by source
+    grouped = {}
+
+    for index, e in enumerate(area_library):
+
+        source = e["source"]
+
+        if source not in grouped:
+            grouped[source] = []
+
+        grouped[source].append((index, e))
+
+    display_number = 1
+    area_choices = {}
+
+    for source, areas in grouped.items():
+
+        print(f"\n{source.upper()}")
+
+        for index, e in areas:
+
+            print(
+                f"  {display_number}. "
+                f'{e["length"]:g} × '
+                f'{e["width"]:g} = '
+                f'{e["area"]:g} SF'
+            )
+
+            area_choices[display_number] = index
+            display_number += 1
+
+    print("\n  A. USE ALL AREAS")
+    print("  B. CANCEL")
+
+    while True:
+
+        selection = input(
+            "\nSelect area(s) to reuse "
+            "(ex. 1,3,4 or A): "
+        ).upper().strip()
+
+        if selection == "B":
+            return False
+
+        if selection == "A":
+
+            selected_indexes = list(
+                range(len(area_library))
+            )
+
+            break
+
+        try:
+
+            numbers = [
+                int(x.strip())
+                for x in selection.split(",")
+            ]
+
+            if not numbers:
+                raise ValueError
+
+            if any(
+                number not in area_choices
+                for number in numbers
+            ):
+                raise ValueError
+
+            selected_indexes = [
+                area_choices[number]
+                for number in numbers
+            ]
+
+            break
+
+        except ValueError:
+
+            print(
+                "\nINVALID SELECTION."
+                "\nExample: 1,3,4"
+            )
+
+    # ----------------------------------------------------------
+    # COPY SELECTED AREAS INTO TARGET TAKEOFF
+    # ----------------------------------------------------------
+
+    for index in selected_indexes:
+
+        old_area = area_library[index]
+
+        length = old_area["length"]
+        width = old_area["width"]
+        area = old_area["area"]
+
+        new_entry = {
+            "length": length,
+            "width": width,
+            "area": area
+        }
+
+        # ------------------------------------------------------
+        # CRACKFILL
+        # ------------------------------------------------------
+
+        if crack is not None:
+
+            new_entry["lf"] = (
+                (length / crack) * width * 2
+            )
+
+            new_entry["crack_ft"] = crack
+
+            new_entry["crack_width"] = crack_width
+            new_entry["crack_depth"] = crack_depth
+            new_entry["overband_width"] = overband_width
+            new_entry["overband_thickness"] = overband_thickness
+            new_entry["product"] = product
+            new_entry["box_size"] = box_size
+
+        # ------------------------------------------------------
+        # SEAL COAT
+        # ------------------------------------------------------
+
+        if gallons is not None:
+
+            if isinstance(gallons, tuple):
+
+                coat1 = (area / 1000) * gallons[0]
+                coat2 = (area / 1000) * gallons[1]
+
+                total_gallons = coat1 + coat2
+                coat_type = "TWO COAT"
+
+            else:
+
+                total_gallons = (
+                    area / 1000
+                ) * gallons
+
+                coat_type = "ONE COAT"
+
+            new_entry["gallons"] = total_gallons
+            new_entry["coat"] = coat_type
+
+        # ------------------------------------------------------
+        # ASPHALT
+        # ------------------------------------------------------
+
+        if asphalt is not None:
+
+            new_entry["atons"] = (
+                area / 9
+            ) * 0.055 * asphalt
+
+            new_entry["asphalt_inch"] = asphalt
+
+        # ------------------------------------------------------
+        # BASE
+        # ------------------------------------------------------
+
+        if base is not None:
+
+            new_entry["btons"] = (
+                area / 9
+            ) * 0.054 * base
+
+            new_entry["base_inch"] = base
+
+        # ------------------------------------------------------
+        # PCC
+        # ------------------------------------------------------
+
+        if concrete is not None:
+
+            new_entry["yds"] = (
+                area * (concrete / 12)
+            ) / 27
+
+            new_entry["concrete_inch"] = concrete
+            new_entry["reinforcements"] = reinforcements
+
+        # ------------------------------------------------------
+        # EARTHWORK
+        # ------------------------------------------------------
+
+        if dirt is not None:
+
+            new_entry["cyds"] = (
+                area * (dirt / 12)
+            ) / 27
+
+            new_entry["dirt_inch"] = dirt
+
+        takeoffs[target_name].append(new_entry)
+
+    print(
+        f"\n{len(selected_indexes)} "
+        f"area(s) reused."
+    )
+
+    total = sum(
+        area_library[index]["area"]
+        for index in selected_indexes
+    )
+
+    print(
+        f"Reused Area: {total:g} SF"
+    )
+
+    return True
+
+
 
 def export_to_excel():
 
@@ -942,7 +1188,7 @@ def export_to_excel():
 def SF(length, width):
     return length * width
 
-def DSF(name, crack_ft=None):
+def DSF(name, crack_ft=None, start_index=0):
     deduction = 0
 
     while True:
@@ -954,7 +1200,7 @@ def DSF(name, crack_ft=None):
         entry = {
             "deduction_length": length,
             "deduction_width": width,
-            "deduction": area
+            "deduction": area,
         }
 
         if crack_ft is not None:
@@ -967,7 +1213,7 @@ def DSF(name, crack_ft=None):
         print("\nCurrent Deduction Areas:")
 
         area_entries = [
-            e for e in takeoffs[name] 
+            e for e in takeoffs[name][start_index:]
             if "deduction" in e
         ]
     
@@ -986,7 +1232,7 @@ def DSF(name, crack_ft=None):
                     text = (
                         f'{e["deduction_length"]:g} × '
                         f'{e["deduction_width"]:g} = '
-                        f'{e["deduction"]:g} SF'
+                        f'{e["deduction"]:g} '
                     )
 
                 output.append(text)
@@ -1066,6 +1312,8 @@ def enter_area(
         box_size=None,
     ):
 
+    start_index = len(takeoffs[name])
+
     while True:
 
         length = get_number("\nEnter Length: ")
@@ -1114,10 +1362,18 @@ def enter_area(
 
         takeoffs[name].append(entry)
 
+        save_area(
+            name,
+            length,
+            width,
+            area
+        )
+
+
         print("\nCurrent Areas:")
 
         area_entries = [
-            e for e in takeoffs[name] 
+            e for e in takeoffs[name] [start_index:]
             if "area" in e
         ]
 
@@ -1135,41 +1391,41 @@ def enter_area(
                 if "lf" in e:
                     text = (
                         f'{e["length"]:g} × {e["width"]:g} = '
-                        f'{e["area"]:g} SF    '
-                        f'{e["lf"]:g} LF'
+                        f'{e["area"]:g}     '
+                        #f'{e["lf"]:g} LF'
                     )
                 else:
                     if "atons" in e:
                         text = (
                             f'{e["length"]:g} × {e["width"]:g} = '
-                            f'{e["area"]:g} SF    '
-                            f'{e["atons"]:g} TN'
+                            f'{e["area"]:g}     '
+                            #f'{e["atons"]:g} TN'
                         )
                     elif "btons" in e:
                         text = (
                             f'{e["length"]:g} × {e["width"]:g} = '
-                            f'{e["area"]:g} SF    '
-                            f'{e["btons"]:g} TN'
+                            f'{e["area"]:g}     '
+                            #f'{e["btons"]:g} TN'
                         )
 
                     elif "yds" in e:
                         text = (
                             f'{e["length"]:g} × {e["width"]:g} = '
-                            f'{e["area"]:g} SF    '
-                            f'{e["yds"]:g} yds'
+                            f'{e["area"]:g}     '
+                            #f'{e["yds"]:g} YDS'
                         )
                     
                     elif "cyds" in e:
                         text = (
                             f'{e["length"]:g} × {e["width"]:g} = '
-                            f'{e["area"]:g} SF    '
-                            f'{e["cyds"]:g} cy'
+                            f'{e["area"]:g}     '
+                            #f'{e["cyds"]:g} CY'
                         )
 
                     else:
                         text = (
                             f'{e["length"]:g} × {e["width"]:g} = '
-                            f'{e["area"]:g} SF'
+                            f'{e["area"]:g} '
                         )
 
                 output.append(text)
@@ -1210,7 +1466,7 @@ def enter_area(
                 )
         
             if deduct == "Y":
-                deduction = DSF(name, crack)
+                deduction = DSF(name, crack, start_index)
             else:
                 deduction = 0
                     
@@ -1221,7 +1477,7 @@ def enter_area(
             total_yds = 0
             total_cyds = 0
 
-            for e in takeoffs[name]:
+            for e in takeoffs[name][start_index:]:
                 if "area" in e:
                     total_sf += e["area"]
 
@@ -1288,7 +1544,7 @@ def enter_area(
                     coat_type = "ONE COAT"
 
                 # Save gallon information
-                for e in takeoffs[name]:
+                for e in takeoffs[name][start_index:]:
                     e["gallons"] = total_gallons
                     e["coat"] = coat_type
 
@@ -1344,10 +1600,69 @@ while True:
     #        crack=crack
     #    )
 
-    if choice == "1":
+    #if choice == "1":
+    #    used_selections.add(choice)
+
+    #    crack = get_number("\nEnter ft every crack: ")
+
+    #    print("\nCRACK SEALANT PRODUCT")
+    #    print("====================")
+    #    print("1. Mastic D")
+    #    print("2. Elasoflex 670")
+
+    #    while True:
+    #        product_choice = input("\nSelection > ")
+
+    #        if product_choice == "1":
+    #            product = "Mastic D"
+    #            box_size = 31
+    #            break
+
+    #        elif product_choice == "2":
+    #            product = "Elasoflex 670"
+    #            box_size = 21
+    #            break
+
+    #        else:
+    #            print("\nINVALID SELECTION, TRY AGAIN!")
+
+    #    print("\nCRACK SEALANT CALCULATION")
+    #    print("=========================")
+
+    #    crack_width = get_number(
+    #        'Crack Width (in): '
+    #    )
+
+    #    crack_depth = get_number(
+    #        'Crack Depth (in): '
+    #    )
+
+    #    overband_width = get_number(
+    #        'Overband Width (in): '
+    #    )
+
+    #    overband_thickness = get_number(
+    #        'Overband Thickness (in): '
+    #    )
+
+    #    enter_area(
+    #        "Hot Rubberized CrackFill\n",
+    #        crack=crack,
+    #        crack_width=crack_width,
+    #        crack_depth=crack_depth,
+    #        overband_width=overband_width,
+    #        overband_thickness=overband_thickness,
+    #        product=product,
+    #        box_size=box_size
+    #    )
+
+    elif choice == "1":
+
         used_selections.add(choice)
 
-        crack = get_number("\nEnter ft every crack: ")
+        crack = get_number(
+            "\nEnter ft every crack: "
+        )
 
         print("\nCRACK SEALANT PRODUCT")
         print("====================")
@@ -1355,55 +1670,134 @@ while True:
         print("2. Elasoflex 670")
 
         while True:
-            product_choice = input("\nSelection > ")
+
+            product_choice = input(
+                "\nSelection > "
+            )
 
             if product_choice == "1":
+
                 product = "Mastic D"
                 box_size = 31
                 break
 
             elif product_choice == "2":
+
                 product = "Elasoflex 670"
                 box_size = 21
                 break
 
             else:
-                print("\nINVALID SELECTION, TRY AGAIN!")
+
+                print(
+                    "\nINVALID SELECTION, TRY AGAIN!"
+                )
 
         print("\nCRACK SEALANT CALCULATION")
         print("=========================")
 
         crack_width = get_number(
-            'Crack Width (in): '
+            "Crack Width (in): "
         )
 
         crack_depth = get_number(
-            'Crack Depth (in): '
+            "Crack Depth (in): "
         )
 
         overband_width = get_number(
-            'Overband Width (in): '
+            "Overband Width (in): "
         )
 
         overband_thickness = get_number(
-            'Overband Thickness (in): '
+            "Overband Thickness (in): "
         )
 
-        enter_area(
-            "Hot Rubberized CrackFill\n",
-            crack=crack,
-            crack_width=crack_width,
-            crack_depth=crack_depth,
-            overband_width=overband_width,
-            overband_thickness=overband_thickness,
-            product=product,
-            box_size=box_size
-        )
+        reused = False
 
+        if area_library:
+
+            while True:
+
+                reuse_choice = input(
+                    "\nReuse Existing Area(s)? (Y/N): "
+                ).upper()
+
+                if reuse_choice in ("Y", "N"):
+                    break
+
+                print(
+                    "\nINVALID SELECTION, "
+                    "PLEASE ENTER Y OR N"
+                )
+
+            if reuse_choice == "Y":
+
+                reused = reuse_existing_areas(
+                    "Hot Rubberized CrackFill\n",
+                    crack=crack,
+                    crack_width=crack_width,
+                    crack_depth=crack_depth,
+                    overband_width=overband_width,
+                    overband_thickness=overband_thickness,
+                    product=product,
+                    box_size=box_size
+                )
+
+        if not reused:
+
+            enter_area(
+                "Hot Rubberized CrackFill\n",
+                crack=crack,
+                crack_width=crack_width,
+                crack_depth=crack_depth,
+                overband_width=overband_width,
+                overband_thickness=overband_thickness,
+                product=product,
+                box_size=box_size
+            )
 
     # Apply Seal Coat
+    #elif choice == "2":
+    #    used_selections.add(choice)
+    #    print("\nSeal Coat Type")
+    #    print("================")
+    #    print("1. One Coat")
+    #    print("2. Two Coat")
+
+    #    coat_choice = input("\nSelection > ")
+
+    #    if coat_choice == "1":
+    #        used_selections.add(choice)
+    #        rate = get_number(
+    #            "\nEnter Gallons: "
+    #        )
+
+    #        enter_area(
+    #            "Apply Seal Coat\n",
+    #            gallons=rate
+    #        )
+
+    #    elif coat_choice == "2":
+    #        used_selections.add(choice)
+    #        rate1 = get_number(
+    #            "\nEnter First Coat Gallons: "
+    #        )
+
+    #        rate2 = get_number(
+    #            "Enter Second Coat Gallons: "
+    #        )
+
+    #        enter_area(
+    #            "Apply Seal Coat\n",
+    #            gallons=(rate1, rate2)
+    #        )
+
+    #    else:
+    #        print("Invalid Selection")
     elif choice == "2":
+
         used_selections.add(choice)
+
         print("\nSeal Coat Type")
         print("================")
         print("1. One Coat")
@@ -1412,18 +1806,45 @@ while True:
         coat_choice = input("\nSelection > ")
 
         if coat_choice == "1":
-            used_selections.add(choice)
+
             rate = get_number(
                 "\nEnter Gallons: "
             )
 
-            enter_area(
-                "Apply Seal Coat\n",
-                gallons=rate
-            )
+            reused = False
+
+            if area_library:
+
+                while True:
+
+                    reuse_choice = input(
+                        "\nReuse Existing Area(s)? (Y/N): "
+                    ).upper()
+
+                    if reuse_choice in ("Y", "N"):
+                        break
+
+                    print(
+                        "\nINVALID SELECTION, "
+                        "PLEASE ENTER Y OR N"
+                    )
+
+                if reuse_choice == "Y":
+
+                    reused = reuse_existing_areas(
+                        "Apply Seal Coat\n",
+                        gallons=rate
+                    )
+
+            if not reused:
+
+                enter_area(
+                    "Apply Seal Coat\n",
+                    gallons=rate
+                )
 
         elif coat_choice == "2":
-            used_selections.add(choice)
+
             rate1 = get_number(
                 "\nEnter First Coat Gallons: "
             )
@@ -1432,44 +1853,195 @@ while True:
                 "Enter Second Coat Gallons: "
             )
 
-            enter_area(
-                "Apply Seal Coat\n",
-                gallons=(rate1, rate2)
-            )
+            reused = False
+
+            if area_library:
+
+                while True:
+
+                    reuse_choice = input(
+                        "\nReuse Existing Area(s)? (Y/N): "
+                    ).upper()
+
+                    if reuse_choice in ("Y", "N"):
+                        break
+
+                    print(
+                        "\nINVALID SELECTION, "
+                        "PLEASE ENTER Y OR N"
+                    )
+
+                if reuse_choice == "Y":
+
+                    reused = reuse_existing_areas(
+                        "Apply Seal Coat\n",
+                        gallons=(rate1, rate2)
+                    )
+
+            if not reused:
+
+                enter_area(
+                    "Apply Seal Coat\n",
+                    gallons=(rate1, rate2)
+                )
 
         else:
+
             print("Invalid Selection")
 
+
     # Re-Stripe Existing Layout
-    elif choice == "3":
-        used_selections.add(choice)
+    #elif choice == "3":
+    #    used_selections.add(choice)
 
-        enter_buckets(
-            f"Re-Stripe Existing Layout\n"
-        )
+    #    enter_buckets(
+    #        f"Re-Stripe Existing Layout\n"
+    #    )
 
+    #elif choice == "4":
+    #    used_selections.add(choice)
+    #    asphalt = get_number("\nEnter inch of AC: ")
+
+    #    enter_area(
+    #        "Construct Asphalt Paving\n",
+    #        asphalt=asphalt
+    #    )
     elif choice == "4":
-        used_selections.add(choice)
-        asphalt = get_number("\nEnter inch of AC: ")
 
-        enter_area(
-            "Construct Asphalt Paving\n",
-            asphalt=asphalt
+        used_selections.add(choice)
+
+        asphalt = get_number(
+            "\nEnter inch of AC: "
         )
+
+        reused = False
+
+        if area_library:
+
+            while True:
+
+                reuse_choice = input(
+                    "\nReuse Existing Area(s)? (Y/N): "
+                ).upper()
+
+                if reuse_choice in ("Y", "N"):
+                    break
+
+                print(
+                    "\nINVALID SELECTION, "
+                    "PLEASE ENTER Y OR N"
+                )
+
+            if reuse_choice == "Y":
+
+                reused = reuse_existing_areas(
+                    "Construct Asphalt Paving\n",
+                    asphalt=asphalt
+                )
+
+        if not reused:
+
+            enter_area(
+                "Construct Asphalt Paving\n",
+                asphalt=asphalt
+            )
+
+
+    #elif choice == "5":
+    #    used_selections.add(choice)
+    #    asphalt = get_number("\nEnter inch of AC: ")
+    #    base = get_number("Enter inch of BASE: ")
+
+    #    enter_area(
+    #        "Construct Asphalt Over Base\n",
+    #        asphalt=asphalt,
+    #        base=base
+    #     )
 
     elif choice == "5":
-        used_selections.add(choice)
-        asphalt = get_number("\nEnter inch of AC: ")
-        base = get_number("Enter inch of BASE: ")
 
-        enter_area(
-            "Construct Asphalt Over Base\n",
-            asphalt=asphalt,
-            base=base
+        used_selections.add(choice)
+
+        asphalt = get_number(
+            "\nEnter inch of AC: "
         )
 
+        base = get_number(
+            "Enter inch of BASE: "
+        )
+
+        reused = False
+
+        if area_library:
+
+            while True:
+
+                reuse_choice = input(
+                    "\nReuse Existing Area(s)? (Y/N): "
+                ).upper()
+
+                if reuse_choice in ("Y", "N"):
+                    break
+
+                print(
+                    "\nINVALID SELECTION, "
+                    "PLEASE ENTER Y OR N"
+                )
+
+            if reuse_choice == "Y":
+
+                reused = reuse_existing_areas(
+                    "Construct Asphalt Over Base\n",
+                    asphalt=asphalt,
+                    base=base
+                )
+
+        if not reused:
+
+            enter_area(
+                "Construct Asphalt Over Base\n",
+                asphalt=asphalt,
+                base=base
+            )
+
+
+    # elif choice == "6":
+    #     used_selections.add(choice)
+    #     print("\nRebar or Wiremesh")
+    #     print("================")
+    #     print("1. Rebar")
+    #     print("2. Wiremesh")
+
+    #     pcc_choice = input("\nSelection > ")
+
+    #     if pcc_choice == "1":
+    #         used_selections.add(choice)
+    #         concrete = get_number("\nEnter inch of PCC: ")
+
+    #         enter_area(
+    #             "Construct PCC Walkway\n",
+    #             concrete=concrete,
+    #             reinforcements="Rebar"
+            
+    #         )
+
+    #     elif pcc_choice == "2":
+    #         used_selections.add(choice)
+    #         concrete = get_number("\nEnter inch of PCC: ")
+
+    #         enter_area(
+    #             "Construct PCC Walkway\n",
+    #             concrete=concrete,
+    #             reinforcements="Wiremesh"
+    #         )
+
+    #     else:
+    #         print("Invalid Selection")
+
     elif choice == "6":
+
         used_selections.add(choice)
+
         print("\nRebar or Wiremesh")
         print("================")
         print("1. Rebar")
@@ -1478,64 +2050,137 @@ while True:
         pcc_choice = input("\nSelection > ")
 
         if pcc_choice == "1":
-            used_selections.add(choice)
-            concrete = get_number("\nEnter inch of PCC: ")
 
-            enter_area(
-                "Construct PCC Walkway\n",
-                concrete=concrete,
-                reinforcements="Rebar"
-            
+            concrete = get_number(
+                "\nEnter inch of PCC: "
             )
+
+            reinforcements = "Rebar"
 
         elif pcc_choice == "2":
-            used_selections.add(choice)
-            concrete = get_number("\nEnter inch of PCC: ")
+
+            concrete = get_number(
+                "\nEnter inch of PCC: "
+            )
+
+            reinforcements = "Wiremesh"
+
+        else:
+
+            print("Invalid Selection")
+            continue
+
+        reused = False
+
+        if area_library:
+
+            while True:
+
+                reuse_choice = input(
+                    "\nReuse Existing Area(s)? (Y/N): "
+                ).upper()
+
+                if reuse_choice in ("Y", "N"):
+                    break
+
+                print(
+                    "\nINVALID SELECTION, "
+                    "PLEASE ENTER Y OR N"
+                )
+
+            if reuse_choice == "Y":
+
+                reused = reuse_existing_areas(
+                    "Construct PCC Walkway\n",
+                    concrete=concrete,
+                    reinforcements=reinforcements
+                )
+
+        if not reused:
 
             enter_area(
                 "Construct PCC Walkway\n",
                 concrete=concrete,
-                reinforcements="Wiremesh"
+                reinforcements=reinforcements
             )
 
-        else:
-            print("Invalid Selection")
         
+    # elif choice == "7":
+    #     used_selections.add(choice)
+    #     dirt = get_number("\nEnter inch of Dirt: ")
+
+    #     enter_area(
+    #         "Earthwork\n",
+    #         dirt=dirt
+
     elif choice == "7":
+
         used_selections.add(choice)
-        dirt = get_number("\nEnter inch of Dirt: ")
 
-        enter_area(
-            "Earthwork\n",
-            dirt=dirt
-
+        dirt = get_number(
+            "\nEnter inch of Dirt: "
         )
 
-    elif choice == "8":
-        while True:
-            print("\nFT / IN Converter")
-            print("=================")
-            print("1. Feet to Inches")
-            print("2. Inches to Feet")
-            print("3. Back")
+        reused = False
 
-            selection = input("\nSelection > ")
+        if area_library:
 
-            if selection == "1":
-                ft = get_number("\nEnter Feet: ")
-                inches = ft * 12
-                print(f"\n{ft:g} ft = {inches:g} in")
+            while True:
 
-            elif selection == "2":
-                inches = get_number("\nEnter Inches: ")
-                ft = inches / 12
-                print(f"\n{inches:g} in = {ft:g} ft")
+                reuse_choice = input(
+                    "\nReuse Existing Area(s)? (Y/N): "
+                ).upper()
 
-            elif selection == "3":
-                break
+                if reuse_choice in ("Y", "N"):
+                    break
 
-            else:
-                print("\nINVALID SELECTION")
+                print(
+                    "\nINVALID SELECTION, "
+                    "PLEASE ENTER Y OR N"
+                )
+
+            if reuse_choice == "Y":
+
+                reused = reuse_existing_areas(
+                    "Earthwork\n",
+                    dirt=dirt
+                )
+
+        if not reused:
+
+            enter_area(
+                "Earthwork\n",
+                dirt=dirt
+            )
+
+
+    #     )
+
+    # elif choice == "8":
+    #     while True:
+    #         print("\nFT / IN Converter")
+    #         print("=================")
+    #         print("1. Feet to Inches")
+    #         print("2. Inches to Feet")
+    #         print("3. Back")
+
+    #         selection = input("\nSelection > ")
+
+    #         if selection == "1":
+    #             ft = get_number("\nEnter Feet: ")
+    #             inches = ft * 12
+    #             print(f"\n{ft:g} ft = {inches:g} in")
+
+    #         elif selection == "2":
+    #             inches = get_number("\nEnter Inches: ")
+    #             ft = inches / 12
+    #             print(f"\n{inches:g} in = {ft:g} ft")
+
+    #         elif selection == "3":
+    #             break
+
+    #         else:
+    #             print("\nINVALID SELECTION")
 
     # Exit Summary
     elif choice == "9":
@@ -1609,8 +2254,8 @@ while True:
 
                 inch = entries[0].get("asphalt_inch", 0)
                 print(
-                    f"\n{BOLD}CONSTRUCT {inch:g}\" ASPHALT PAVING{RESET}     ".ljust(35)
-                    + f"{BOLD}{gross_sf:g} SF{RESET}\n"
+                    f"\n{BOLD}CONSTRUCT {inch:g}\" ASPHALT PAVING{RESET}    ".ljust(35)
+                    + f"{BOLD}{total_sf:g} SF{RESET}\n"
                 )
 
             elif name == "Construct Asphalt Over Base\n":
@@ -1619,8 +2264,8 @@ while True:
                 base_inch = entries[0].get("base_inch", 0)
 
                 print(
-                    f"\n{BOLD}CONSTRUCT {asphalt_inch:g}\" ASPHALT OVER {base_inch:g}\" BASE{RESET}.    ".ljust(35)
-                    + f"{BOLD}{gross_sf:g} SF{RESET}\n"
+                    f"\n{BOLD}CONSTRUCT {asphalt_inch:g}\" ASPHALT OVER {base_inch:g}\" BASE{RESET}    ".ljust(35)
+                    + f"{BOLD}{total_sf:g} SF{RESET}\n"
                 )
 
             elif name == "Apply Seal Coat\n":
@@ -1628,7 +2273,7 @@ while True:
                 coat_type = entries[0].get("coat", "")
                 print(
                     f"\n{BOLD}APPLY {coat_type} SEAL COAT{RESET}    ".ljust(35)
-                    + f"{BOLD}{gross_sf:g} SF{RESET}\n"
+                    + f"{BOLD}{total_sf:g} SF{RESET}\n"
                 )
 
             elif name == "Hot Rubberized CrackFill\n":
@@ -1665,22 +2310,63 @@ while True:
                     # -----------------------------
                     # AREA
                     # -----------------------------
+                    #PRINTS IN COLUMNS for CRACKS
+                    #print("     Area:")
+                    #for e in group:
+                    #    group_sf += e["area"]
+                    #    group_lf += e["lf"]
+                    #    print(
+                    #        f'       {e["length"]:g} × '
+                    #        f'{e["width"]:g} = '
+                    #        f'{e["area"]:g}     '
+                    #        f'{e["lf"]:g} '
+                    #    )
+
+                    # -----------------------------
+                    # AREA
+                    # -----------------------------
 
                     print("     Area:")
-                    for e in group:
-                        group_sf += e["area"]
-                        group_lf += e["lf"]
-                        print(
-                            f'       {e["length"]:g} × '
-                            f'{e["width"]:g} = '
-                            f'{e["area"]:g} SF    '
-                            f'{e["lf"]:g} LF'
-                        )
+
+                    items_per_row = 4
+
+                    for i in range(0, len(group), items_per_row):
+                        row_entries = group[
+                            i:i + items_per_row
+                        ]
+
+                        output = []
+
+                        for e in row_entries:
+                            group_sf += e["area"]
+                            group_lf += e["lf"]
+
+                            output.append(
+                                f'  {e["length"]:g} × '
+                                f'{e["width"]:g} = '
+                                f'{e["area"]:g} '
+                            )
+
+                        print("     " + "     ".join(output))
 
                     # -----------------------------
                     # DEDUCTIONS
                     # -----------------------------
-
+                    #PRINTS IN COLUMS for CRACKS
+                    #deduction_group = [
+                    #    e for e in entries
+                    #    if "deduction" in e
+                    #    and e.get("crack_ft") == crack_ft
+                    #]
+                    #if deduction_group:
+                    #    print("\n     Deductions:")
+                    #    for e in deduction_group:
+                    #        group_deduction += e["deduction"]
+                    #        print(
+                    #            f'        {e["deduction_length"]:g} × '
+                    #            f'{e["deduction_width"]:g} = '
+                    #            f'-{e["deduction"]:g} '
+                    #        )
                     deduction_group = [
                         e for e in entries
                         if "deduction" in e
@@ -1688,14 +2374,26 @@ while True:
                     ]
                     if deduction_group:
                         print("\n     Deductions:")
-                        for e in deduction_group:
-                            group_deduction += e["deduction"]
-                            print(
-                                f'        {e["deduction_length"]:g} × '
-                                f'{e["deduction_width"]:g} = '
-                                f'-{e["deduction"]:g} SF'
-                            )
 
+                        items_per_row = 4
+
+                        for i in range(0, len(deduction_group), items_per_row):
+                            row_entries = deduction_group[
+                                i:i + items_per_row
+                            ]
+
+                            output = []
+
+                            for e in row_entries:
+                                group_deduction += e["deduction"]
+
+                                output.append(
+                                    f'  <{e["deduction_length"]:g} × '
+                                    f'{e["deduction_width"]:g}> = '
+                                    f'{e["deduction"]:g} '
+                                )
+
+                            print("     " + "     ".join(output))
                     # -----------------------------
                     # TOTALS
                     # -----------------------------
@@ -1704,6 +2402,11 @@ while True:
                         group_sf - group_deduction,
                         0
                     )
+
+                    if group_deduction > 0:
+                        print(f"\n     Gross Area: {group_sf:g} SF")
+                        print(f"     Deduction Area: <{group_deduction:g}> SF")
+
                     print(
                         f"\n     Total SF: "
                         f"{group_total_sf:g} SF"
@@ -1711,6 +2414,25 @@ while True:
                     print(
                         f"     Total LF: "
                         f"{group_lf:g} LF"
+                    )
+
+                    crack_width = group[0].get("crack_width", 0)
+                    crack_depth = group[0].get("crack_depth", 0)
+                    overband_width = group[0].get("overband_width", 0)
+                    overband_thickness = group[0].get("overband_thickness", 0)
+
+                    print("\n     Sealant Calculation:")
+                    print(
+                        f"       Crack Width:         {crack_width:g} in"
+                    )
+                    print(
+                        f"       Crack Depth:         {crack_depth:g} in"
+                    )
+                    print(
+                        f"       Overband Width:      {overband_width:g} in"
+                    )
+                    print(
+                        f"       Overband Thickness:  {overband_thickness:g} in"
                     )
                     # -----------------------------
                     # CRACKFILL MATERIAL CALCULATION
@@ -1777,7 +2499,7 @@ while True:
                     markup_box = math.ceil(box_count * 1.05)
                     
                     print(
-                        f"     {BOLD}TOTAL BOX: {box_count} -----------> {markup_box}BOXES{RESET}"
+                        f"     {BOLD}TOTAL BOX: {box_count} ----> {markup_box} BOXES{RESET}"
                     )
 
             elif name == "Construct PCC Walkway\n":
@@ -1794,7 +2516,9 @@ while True:
                 )
 
             else:
-                print(f"\n{name.strip()}")
+                #EARTHWORK
+                #print(f"\n{BOLD}{name.strip()}{RESET}")
+                print(f"\n{BOLD}EARTHWORK{RESET}")
 
             # Print every takeoff
             has_area = (
@@ -1803,7 +2527,7 @@ while True:
             )
 
             if has_area:
-                print(f"Areas:")
+                print(f"  Areas:")
 
                 area_entries = [
                     e for e in entries 
@@ -1818,16 +2542,16 @@ while True:
                     ]
 
                     print(
-                        "           ".join(
-                            f'  {e["length"]:g} × '
+                        "  ".join(
+                            f'    {e["length"]:g} × '
                             f'{e["width"]:g} = '
-                            f'{e["area"]:g} SF'
+                            f'{e["area"]:g} '
                             for e in row_entries
                             ) 
                     )
 
             if deduction > 0 and name != "Hot Rubberized CrackFill\n":
-                print(f"\nDeduction Areas:")
+                print(f"\n  Deduction Areas:")
 
                 area_entries = [
                     e for e in entries 
@@ -1842,88 +2566,96 @@ while True:
                     ]
 
                     print(
-                        "           ".join(
-                            f'  {e["deduction_length"]:g} × '
-                            f'{e["deduction_width"]:g} = '
-                            f'-{e["deduction"]:g} SF'
+                        "  ".join(
+                            f'    <{e["deduction_length"]:g} × '
+                            f'{e["deduction_width"]:g}> = '
+                            f'{e["deduction"]:g} '
                             for e in row_entries
                         )
                     )
 
             if deduction > 0 and name != "Hot Rubberized CrackFill\n":
-                print(f"\nGross Area: {gross_sf:g} SF")
-                print(f"Deduction Area: -{deduction:g} SF")
+                print(f"\n  Gross Area: {gross_sf:g} SF")
+                print(f"  Deduction Area: <{deduction:g}> SF")
 
             # Totals
             if name != "Hot Rubberized CrackFill\n":
                 if total_sf > 0:
-                    print(f"\nTotal SF: {total_sf:g} SF")
+                    print(f"\n  Total SF: {total_sf:g} SF")
 
                 if total_lf > 0:
-                    print(f"Total LF: {total_lf:g} LF")
+                    print(f"  Total LF: {total_lf:g} LF")
 
             if total_gal > 0:
-                markup_gal = total_gal * markup
+                markup_gal = math.ceil(total_gal * markup)
+                total_gal = math.ceil(total_gal)
                 print(
-                    f"{coat_type} Total Gallons: "
-                    f"{total_gal:g} ----> {BOLD}{markup_gal:g} GAL{RESET}"
+                    f"  {coat_type} Total Gallons: "
+                    f"  {total_gal:g} ----> {BOLD}{markup_gal:g} GAL{RESET}"
                 )
 
             if total_buckets > 0:
-                print(f"Total Buckets: {total_buckets:g} BUC")
+                print(f"  Total Buckets: {total_buckets:g} BUC")
 
             if total_atons > 0:
-                markup_atons = total_atons * markup
+                markup_atons = math.ceil(total_atons * markup)
+                total_atons = math.ceil(total_atons)
                 print(
-                    f"Total AC TNs: "
-                    f"{total_atons:g} ----> {BOLD}{markup_atons:g} TNs{RESET}"
+                    f"  Total AC TNs: "
+                    f"  {total_atons:g} ----> {BOLD}{markup_atons:g} TNs{RESET} AC"
                 )
 
             if total_btons > 0:
-                markup_btons = total_btons * markup
+                markup_btons = math.ceil(total_btons * markup)
+                total_btons = math.ceil(total_btons)
                 print(
-                    f"Total BASE TNs: "
-                    f"{total_btons:g} ----> {BOLD}{markup_btons:g} TNs{RESET}"
+                    f"  Total BASE TNs: "
+                    f"  {total_btons:g} ----> {BOLD}{markup_btons:g} TNs{RESET} BASE"
                 )
 
             if total_yds > 0:
-                markup_yds = total_yds * markup
+                markup_yds = math.ceil(total_yds * markup)
+                total_yds = math.ceil(total_yds)
                 print(
-                    f"Total PCC yds: "
-                    f"{total_yds:g} ----> {BOLD}{markup_yds:g} yd{RESET}"
+                    f"  Total PCC yds: "
+                    f"  {total_yds:g} ----> {BOLD}{markup_yds:g} yd{RESET} PCC"
                 )
 
                 if reinforcements == "Rebar":
                     rebar = (total_yds / 2) * 50 * 2 / 18
-                    markup_rebar = rebar * markup
+                    markup_rebar = math.ceil(rebar * markup)
+                    total_rebar = math.ceil(rebar)
 
                     print(
-                        f"Rebar: "
-                        f"{rebar:g} ----> {BOLD}{markup_rebar:g} ea #4 Rebar{RESET}"
+                        f"  Rebar: "
+                        f"  {rebar:g} ----> {BOLD}{markup_rebar:g} ea #4 Rebar{RESET}"
                     )
 
                 elif reinforcements == "Wiremesh":
                     rolls = total_sf / 1200
                     sheets = total_sf / 140
 
-                    markup_rolls = rolls * markup
-                    markup_sheets = sheets * markup
+                    markup_rolls = math.ceil(rolls * markup)
+                    markup_sheets = math.ceil(sheets * markup)
+                    total_rolls = math.ceil(rolls)
+                    total_sheets = math.ceil(sheets)
 
                     print(
-                        f"Wiremesh Rolls: "
-                        f"{rolls:g} ----> {BOLD}{markup_rolls:g} rolls{RESET}"
+                        f"  Wiremesh Rolls: "
+                        f"  {total_rolls:g} ----> {BOLD}{markup_rolls:g} rolls{RESET}"
                     )
 
                     print(
-                        f"Wiremesh Sheets: "
-                        f"{sheets:g} ----> {BOLD}{markup_sheets:g} shts{RESET}"
+                        f"  Wiremesh Sheets: "
+                        f"  {total_sheets:g} ----> {BOLD}{markup_sheets:g} shts{RESET}"
                     )
 
             if total_cyds > 0:
-                markup_cyds = total_cyds * markup
+                markup_cyds = math.ceil(total_cyds * markup)
+                total_cyds = math.ceil(total_cyds)
                 print(
-                    f"Total Dirt cyds: "
-                    f"{total_cyds:g} ----> {BOLD}{markup_cyds:g} cy{RESET}"
+                    f"  Total Dirt cyds: "
+                    f"  {total_cyds:g} ----> {BOLD}{markup_cyds:g} cy{RESET}"
                 )
 
         print("\n===============================================================================================================")
