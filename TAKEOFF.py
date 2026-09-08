@@ -190,12 +190,11 @@ def reuse_existing_areas(
 
         print("     Areas:")
 
-        for area in group["areas"]:
-            print(
-                f"       {area['length']:g} × "
-                f"{area['width']:g} = "
-                f"{area['area']:g} SF"
-            )
+        print_area_columns(
+            group["areas"],
+            columns=4,
+            indent="       "
+        )
 
         print("     --------------------------")
         print(
@@ -208,12 +207,21 @@ def reuse_existing_areas(
 
             print("     Deductions:")
 
-            for d in group["deductions"]:
-                print(
-                    f"       <{d['length']:g} × "
-                    f"{d['width']:g}> = "
-                    f"{d['area']:g} SF"
-                )
+            deduction_entries = []
+
+            for d in group.get("deductions", []):
+
+                deduction_entries.append({
+                    "deduction_length": d["length"],
+                    "deduction_width": d["width"],
+                    "deduction": d["area"]
+                })
+
+            print_deduction_columns(
+                deduction_entries,
+                columns=4,
+                indent="       "
+            )
 
             print("     --------------------------")
             print(
