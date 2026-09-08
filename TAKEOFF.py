@@ -32,77 +32,189 @@ takeoffs = {
 used_selections = set()
 area_library = []
 
-def save_area(source_name, length, width, area):
+def print_area_columns(entries, columns=4, indent=""):
+    if not entries:
+        return
+
+    cell_width = 25
+
+    for i in range(0, len(entries), columns):
+
+        row_entries = entries[i:i + columns]
+
+        row = ""
+
+        for e in row_entries:
+
+            text = (
+                f'{e["length"]:g} × '
+                f'{e["width"]:g} = '
+                f'{e["area"]:g}'
+            )
+
+            row += f'{text:<{cell_width}}'
+
+        print(indent + row.rstrip())
+
+def print_deduction_columns(entries, columns=4, indent=""):
+    if not entries:
+        return
+
+    cell_width = 25
+
+    for i in range(0, len(entries), columns):
+
+        row_entries = entries[i:i + columns]
+
+        row = ""
+
+        for e in row_entries:
+
+            text = (
+                f'<{e["deduction_length"]:g} × '
+                f'{e["deduction_width"]:g}> = '
+                f'{e["deduction"]:g}'
+            )
+
+            row += f'{text:<{cell_width}}'
+
+        print(indent + row.rstrip())
+
+
+def undo_last_area(name, start_index):
+    current_entries = takeoffs[name][start_index:]
+
+    # Find the most recent area entry
+    for i in range(len(takeoffs[name]) - 1, start_index - 1, -1):
+
+        if "area" in takeoffs[name][i]:
+
+            removed = takeoffs[name].pop(i)
+
+            print("\nLAST AREA UNDONE.")
+            print(
+                f'Removed: {removed["length"]:g} × '
+                f'{removed["width"]:g} = '
+                f'{removed["area"]:g} SF'
+            )
+
+            return True
+
+    print("\nNO AREA TO UNDO.")
+    return False
+
+def undo_last_deduction(name, start_index):
+
+    for i in range(len(takeoffs[name]) - 1, start_index - 1, -1):
+
+        if "deduction" in takeoffs[name][i]:
+
+            removed = takeoffs[name].pop(i)
+
+            print("\nLAST DEDUCTION UNDONE.")
+            print(
+                f'Removed: '
+                f'{removed["deduction_length"]:g} × '
+                f'{removed["deduction_width"]:g} = '
+                f'{removed["deduction"]:g} SF'
+            )
+
+            return True
+
+    print("\nNO DEDUCTION TO UNDO.")
+    return False
+
+def save_area(
+    source_name,
+    areas,
+    deductions=None
+):
     area_library.append({
         "source": source_name.strip(),
-        "length": length,
-        "width": width,
-        "area": area
+        "areas": areas,
+        "deductions": deductions or []
     })
 
 def reuse_existing_areas(
     target_name,
-    crack=None,
-    gallons=None,
     asphalt=None,
     base=None,
     concrete=None,
     dirt=None,
-    reinforcements=None,
+    crack=None,
     crack_width=None,
     crack_depth=None,
     overband_width=None,
     overband_thickness=None,
     product=None,
-    box_size=None
+    box_size=None,
+    gallons=None,
+    reinforcements=None
 ):
 
     if not area_library:
-        print("\nNO EXISTING AREAS AVAILABLE.")
+        print("\nNO EXISTING AREA GROUPS AVAILABLE.")
         return False
 
-    print("\nAVAILABLE AREAS")
-    print("================")
+    print("\nAVAILABLE AREA GROUPS")
+    print("=====================")
 
-    # Group areas by source
-    grouped = {}
+    # ----------------------------------------------------------
+    # DISPLAY GROUPS
+    # ----------------------------------------------------------
 
-    for index, e in enumerate(area_library):
+    group_choices = {}
 
-        source = e["source"]
+    for group_number, group in enumerate(area_library, start=1):
 
-        if source not in grouped:
-            grouped[source] = []
+        source = group["source"]
 
-        grouped[source].append((index, e))
+        group_choices[group_number] = group
 
-    display_number = 1
-    area_choices = {}
+        total_area = sum(
+            area["area"]
+            for area in group["areas"]
+        )
 
-    for source, areas in grouped.items():
+        print(
+            f"\n{group_number}. "
+            f"{source.upper()} "
+            f"({total_area:g} SF)"
+        )
 
-        print(f"\n{source.upper()}")
-
-        for index, e in areas:
+        for area in group["areas"]:
 
             print(
-                f"  {display_number}. "
-                f'{e["length"]:g} × '
-                f'{e["width"]:g} = '
-                f'{e["area"]:g} SF'
+                f"     {area['length']:g} × "
+                f"{area['width']:g} = "
+                f"{area['area']:g} SF"
             )
 
-            area_choices[display_number] = index
-            display_number += 1
+        # Show deductions if there are any
+        if group["deductions"]:
 
-    print("\n  A. USE ALL AREAS")
+            total_deduction = sum(
+                d["area"]
+                for d in group["deductions"]
+            )
+
+            print(
+                f"     Deductions: "
+                f"{total_deduction:g} SF"
+            )
+
+    print("\n  A. USE ALL GROUPS")
     print("  B. CANCEL")
+
+    # ----------------------------------------------------------
+    # SELECT GROUPS
+    # ----------------------------------------------------------
 
     while True:
 
         selection = input(
-            "\nSelect area(s) to reuse "
-            "(ex. 1,3,4 or A): "
+            "\nSelect group(s) to reuse "
+            "(ex. 1,3 or A): "
         ).upper().strip()
 
         if selection == "B":
@@ -110,8 +222,8 @@ def reuse_existing_areas(
 
         if selection == "A":
 
-            selected_indexes = list(
-                range(len(area_library))
+            selected_groups = list(
+                area_library
             )
 
             break
@@ -127,13 +239,13 @@ def reuse_existing_areas(
                 raise ValueError
 
             if any(
-                number not in area_choices
+                number not in group_choices
                 for number in numbers
             ):
                 raise ValueError
 
-            selected_indexes = [
-                area_choices[number]
+            selected_groups = [
+                group_choices[number]
                 for number in numbers
             ]
 
@@ -143,138 +255,277 @@ def reuse_existing_areas(
 
             print(
                 "\nINVALID SELECTION."
-                "\nExample: 1,3,4"
+                "\nExample: 1,3"
             )
 
     # ----------------------------------------------------------
-    # COPY SELECTED AREAS INTO TARGET TAKEOFF
+    # COPY ENTIRE GROUPS
     # ----------------------------------------------------------
 
-    for index in selected_indexes:
+    total_reused_area = 0
+    total_reused_areas = 0
 
-        old_area = area_library[index]
+    for group in selected_groups:
 
-        length = old_area["length"]
-        width = old_area["width"]
-        area = old_area["area"]
+        for old_area in group["areas"]:
 
-        new_entry = {
-            "length": length,
-            "width": width,
-            "area": area
-        }
+            length = old_area["length"]
+            width = old_area["width"]
+            area = old_area["area"]
 
-        # ------------------------------------------------------
-        # CRACKFILL
-        # ------------------------------------------------------
+            new_entry = {
+                "length": length,
+                "width": width,
+                "area": area
+            }
 
-        if crack is not None:
+            # --------------------------------------------------
+            # ASPHALT
+            # --------------------------------------------------
 
-            new_entry["lf"] = (
-                (length / crack) * width * 2
+            if asphalt is not None:
+
+                new_entry["atons"] = (
+                    (area / 9)
+                    * 0.055
+                    * asphalt
+                )
+
+                new_entry["asphalt_inch"] = asphalt
+
+            # --------------------------------------------------
+            # BASE
+            # --------------------------------------------------
+
+            if base is not None:
+
+                new_entry["btons"] = (
+                    (area / 9)
+                    * 0.054
+                    * base
+                )
+
+                new_entry["base_inch"] = base
+
+            # --------------------------------------------------
+            # CONCRETE
+            # --------------------------------------------------
+
+            if concrete is not None:
+
+                new_entry["yds"] = (
+                    area
+                    * (concrete / 12)
+                    / 27
+                )
+
+                new_entry["concrete_inch"] = concrete
+                new_entry["reinforcements"] = reinforcements
+
+            # --------------------------------------------------
+            # EARTHWORK
+            # --------------------------------------------------
+
+            if dirt is not None:
+
+                new_entry["cyds"] = (
+                    area
+                    * (dirt / 12)
+                    / 27
+                )
+
+                new_entry["dirt_inch"] = dirt
+
+            # --------------------------------------------------
+            # CRACKFILL
+            # --------------------------------------------------
+
+            if crack is not None:
+
+                new_entry["lf"] = (
+                    (length / crack)
+                    * width
+                    * 2
+                )
+
+                new_entry["crack_ft"] = crack
+                new_entry["crack_width"] = crack_width
+                new_entry["crack_depth"] = crack_depth
+                new_entry["overband_width"] = overband_width
+                new_entry["overband_thickness"] = overband_thickness
+                new_entry["product"] = product
+                new_entry["box_size"] = box_size
+
+            # --------------------------------------------------
+            # SEAL COAT
+            # --------------------------------------------------
+
+            if gallons is not None:
+                if isinstance(gallons, tuple):
+
+                    coat1 = (
+                        area / 1000
+                    ) * gallons[0]
+
+                    coat2 = (
+                        area / 1000
+                    ) * gallons[1]
+
+                    total_gallons = (
+                        coat1 + coat2
+                    )
+
+                    coat_type = "TWO COAT"
+
+                else:
+
+                    total_gallons = (
+                        area / 1000
+                    ) * gallons
+
+                    coat_type = "ONE COAT"
+
+                new_entry["gallons"] = total_gallons
+                new_entry["coat"] = coat_type
+
+            takeoffs[target_name].append(
+                new_entry
             )
 
-            new_entry["crack_ft"] = crack
-
-            new_entry["crack_width"] = crack_width
-            new_entry["crack_depth"] = crack_depth
-            new_entry["overband_width"] = overband_width
-            new_entry["overband_thickness"] = overband_thickness
-            new_entry["product"] = product
-            new_entry["box_size"] = box_size
-
-        # ------------------------------------------------------
-        # SEAL COAT
-        # ------------------------------------------------------
-
-        if gallons is not None:
-
-            if isinstance(gallons, tuple):
-
-                coat1 = (area / 1000) * gallons[0]
-                coat2 = (area / 1000) * gallons[1]
-
-                total_gallons = coat1 + coat2
-                coat_type = "TWO COAT"
-
-            else:
-
-                total_gallons = (
-                    area / 1000
-                ) * gallons
-
-                coat_type = "ONE COAT"
-
-            new_entry["gallons"] = total_gallons
-            new_entry["coat"] = coat_type
-
-        # ------------------------------------------------------
-        # ASPHALT
-        # ------------------------------------------------------
-
-        if asphalt is not None:
-
-            new_entry["atons"] = (
-                area / 9
-            ) * 0.055 * asphalt
-
-            new_entry["asphalt_inch"] = asphalt
-
-        # ------------------------------------------------------
-        # BASE
-        # ------------------------------------------------------
-
-        if base is not None:
-
-            new_entry["btons"] = (
-                area / 9
-            ) * 0.054 * base
-
-            new_entry["base_inch"] = base
-
-        # ------------------------------------------------------
-        # PCC
-        # ------------------------------------------------------
-
-        if concrete is not None:
-
-            new_entry["yds"] = (
-                area * (concrete / 12)
-            ) / 27
-
-            new_entry["concrete_inch"] = concrete
-            new_entry["reinforcements"] = reinforcements
-
-        # ------------------------------------------------------
-        # EARTHWORK
-        # ------------------------------------------------------
-
-        if dirt is not None:
-
-            new_entry["cyds"] = (
-                area * (dirt / 12)
-            ) / 27
-
-            new_entry["dirt_inch"] = dirt
-
-        takeoffs[target_name].append(new_entry)
+            total_reused_area += area
+            total_reused_areas += 1
 
     print(
-        f"\n{len(selected_indexes)} "
+        f"\n{len(selected_groups)} "
+        f"group(s) reused."
+    )
+
+    print(
+        f"{total_reused_areas} "
         f"area(s) reused."
     )
 
-    total = sum(
-        area_library[index]["area"]
-        for index in selected_indexes
-    )
-
     print(
-        f"Reused Area: {total:g} SF"
+        f"Reused Area: "
+        f"{total_reused_area:g} SF"
     )
 
     return True
 
+
+def finish_takeoff(
+    name,
+    start_index,
+    crack=None,
+    gallons=None,
+    reinforcements=None
+):
+    print("\n-------------------------")
+
+    while True:
+
+        deduct = input(
+            "Add Deduction Area? (Y/N): "
+        ).upper()
+
+        if deduct in ("Y", "N"):
+            break
+
+        print(
+            "\nINVALID SELECTION, "
+            "PLEASE ENTER Y OR N"
+        )
+
+    if deduct == "Y":
+
+        deduction = DSF(
+            name,
+            crack,
+            start_index
+        )
+
+    else:
+
+        deduction = 0
+
+    total_sf = 0
+    total_lf = 0
+    total_atons = 0
+    total_btons = 0
+    total_yds = 0
+    total_cyds = 0
+
+    for e in takeoffs[name][start_index:]:
+
+        if "area" in e:
+            total_sf += e["area"]
+
+        if "lf" in e:
+            total_lf += e["lf"]
+
+        if "atons" in e:
+            total_atons += e["atons"]
+
+        if "btons" in e:
+            total_btons += e["btons"]
+
+        if "yds" in e:
+            total_yds += e["yds"]
+
+        if "cyds" in e:
+            total_cyds += e["cyds"]
+
+    total_sf -= deduction
+
+    print(f"\nTotal SF: {total_sf:g}")
+
+    if total_lf > 0:
+        print(f"Total LF: {total_lf:g}")
+
+    if total_atons > 0:
+        print(f"\nTotal TNs: {total_atons:g}")
+
+    if total_btons > 0:
+        print(f"\nTotal BASE TNs: {total_btons:g}")
+
+    if total_yds > 0:
+        print(f"\nTotal PCC YDS: {total_yds:g}")
+
+    if total_cyds > 0:
+        print(
+            f"\nTotal Dirt CYDS: "
+            f"{total_cyds:g}"
+        )
+
+    if gallons is not None:
+
+        if isinstance(gallons, tuple):
+
+            coat1 = (
+                total_sf / 1000
+            ) * gallons[0]
+
+            coat2 = (
+                total_sf / 1000
+            ) * gallons[1]
+
+            total_gallons = coat1 + coat2
+            coat_type = "TWO COAT"
+
+        else:
+
+            total_gallons = (
+                total_sf / 1000
+            ) * gallons
+
+            coat_type = "ONE COAT"
+
+        print(
+            f"{coat_type} Total Gallons: "
+            f"{total_gallons:g}"
+        )
+
+    return deduction
 
 
 def export_to_excel():
@@ -1189,9 +1440,9 @@ def SF(length, width):
     return length * width
 
 def DSF(name, crack_ft=None, start_index=0):
-    deduction = 0
 
     while True:
+
         length = get_number("\nEnter Length: ")
         width = get_number("Enter Width: ")
 
@@ -1200,7 +1451,7 @@ def DSF(name, crack_ft=None, start_index=0):
         entry = {
             "deduction_length": length,
             "deduction_width": width,
-            "deduction": area,
+            "deduction": area
         }
 
         if crack_ft is not None:
@@ -1208,62 +1459,121 @@ def DSF(name, crack_ft=None, start_index=0):
 
         takeoffs[name].append(entry)
 
-        deduction += area
+        # ------------------------------------------------------
+        # RECALCULATE FROM ACTUAL ENTRIES
+        # ------------------------------------------------------
 
-        print("\nCurrent Deduction Areas:")
-
-        area_entries = [
+        deduction_entries = [
             e for e in takeoffs[name][start_index:]
             if "deduction" in e
         ]
-    
-        item_per_row = 4
-    
-        for i in range(0, len(area_entries), item_per_row):
-    
-            row_entries = area_entries[
-                i:i + item_per_row
-            ]
-    
-            output = []
 
-            for e in row_entries:
-                if "deduction" in e:
-                    text = (
-                        f'{e["deduction_length"]:g} × '
-                        f'{e["deduction_width"]:g} = '
-                        f'{e["deduction"]:g} '
-                    )
+        deduction = sum(
+            e["deduction"]
+            for e in deduction_entries
+        )
 
-                output.append(text)
+        print("\nCurrent Deduction Areas:")
 
-            print("          ".join(output))
+        deduction_entries = [
+            e for e in takeoffs[name][start_index:]
+            if "deduction" in e
+        ]
 
-        print("\n-------------------------\n")
-        print(f"Total Deduction: {deduction:g} SF\n")
+        print_deduction_columns(
+            deduction_entries,
+            columns=4,
+            indent="    "
+)
+
+        # items_per_row = 4
+
+        # for i in range(
+        #     0,
+        #     len(deduction_entries),
+        #     items_per_row
+        # ):
+
+        #     row_entries = deduction_entries[
+        #         i:i + items_per_row
+        #     ]
+
+        #     output = []
+
+        #     for e in row_entries:
+
+        #         output.append(
+        #             f'<{e["deduction_length"]:g} × '
+        #             f'{e["deduction_width"]:g}> = '
+        #             f'{e["deduction"]:g}'
+        #         )
+
+        #     print("     ".join(output))
+
+        print("\n-------------------------")
+        print(f"Total Deduction: {deduction:g} SF")
+        print("-------------------------\n")
 
         while True:
+
             another = input(
-                "Add Another Deduction Area? (Y/N): "
+                "Add Another Deduction Area? (Y/N/U): "
             ).upper()
 
-            if another in ("Y", "N"):
+            if another in ("Y", "N", "U"):
                 break
 
             print(
                 "\nINVALID SELECTION, "
-                "PLEASE ENTER Y OR N"
+                "PLEASE ENTER Y, N OR U"
             )
 
+        # ------------------------------------------------------
+        # UNDO
+        # ------------------------------------------------------
+
+        if another == "U":
+
+            undone = undo_last_deduction(
+                name,
+                start_index
+            )
+
+            if undone:
+
+                # Recalculate AFTER undo
+                deduction = sum(
+                    e["deduction"]
+                    for e in takeoffs[name][start_index:]
+                    if "deduction" in e
+                )
+
+                print(
+                    f"\nUpdated Total Deduction: "
+                    f"{deduction:g} SF"
+                )
+
+            continue
+
+        # ------------------------------------------------------
+        # FINISH
+        # ------------------------------------------------------
+
         if another == "N":
-            break
 
-    return deduction
+            # Final calculation from actual entries
+            deduction = sum(
+                e["deduction"]
+                for e in takeoffs[name][start_index:]
+                if "deduction" in e
+            )
 
-def get_total_area(name):
+            return deduction
+
+def get_total_area(name, start_index=0):
     total_area = 0
 
-    for e in takeoffs[name]:
+    for e in takeoffs[name][start_index:]:
         if "area" in e:
             total_area += e["area"]
 
@@ -1289,10 +1599,22 @@ def enter_buckets(name):
 
 def get_number(prompt):
     while True:
+        value = input(prompt).strip()
         try:
-            return float(input(prompt))
-        except ValueError:
-            print("Please enter numbers only.")
+            # Allow basic math expressions
+            result = eval(
+                value,
+                {"__builtins__": None},
+                {}
+            )
+
+            return float(result)
+
+        except (ValueError, TypeError, SyntaxError, ZeroDivisionError):
+            print(
+                "Please enter a number or basic math expression "
+                "(example: 298 / 2)."
+            )
 
 def enter_area(
         name, 
@@ -1362,90 +1684,110 @@ def enter_area(
 
         takeoffs[name].append(entry)
 
-        save_area(
-            name,
-            length,
-            width,
-            area
-        )
+        # save_area(
+        #     name,
+        #     length,
+        #     width,
+        #     area
+        # )
 
 
         print("\nCurrent Areas:")
 
         area_entries = [
-            e for e in takeoffs[name] [start_index:]
+            e for e in takeoffs[name][start_index:]
             if "area" in e
         ]
 
-        item_per_row = 4
+        print_area_columns(
+            area_entries,
+            columns=4,
+            indent="    "
+)
 
-        for i in range(0, len(area_entries), item_per_row):
+        # area_entries = [
+        #     e for e in takeoffs[name] [start_index:]
+        #     if "area" in e
+        # ]
 
-            row_entries = area_entries[
-                i:i + item_per_row
-            ]
+        # item_per_row = 4
 
-            output = []
+        # for i in range(0, len(area_entries), item_per_row):
 
-            for e in row_entries:
-                if "lf" in e:
-                    text = (
-                        f'{e["length"]:g} × {e["width"]:g} = '
-                        f'{e["area"]:g}     '
-                        #f'{e["lf"]:g} LF'
-                    )
-                else:
-                    if "atons" in e:
-                        text = (
-                            f'{e["length"]:g} × {e["width"]:g} = '
-                            f'{e["area"]:g}     '
-                            #f'{e["atons"]:g} TN'
-                        )
-                    elif "btons" in e:
-                        text = (
-                            f'{e["length"]:g} × {e["width"]:g} = '
-                            f'{e["area"]:g}     '
-                            #f'{e["btons"]:g} TN'
-                        )
+        #     row_entries = area_entries[
+        #         i:i + item_per_row
+        #     ]
 
-                    elif "yds" in e:
-                        text = (
-                            f'{e["length"]:g} × {e["width"]:g} = '
-                            f'{e["area"]:g}     '
-                            #f'{e["yds"]:g} YDS'
-                        )
+        #     output = []
+
+        #     for e in row_entries:
+        #         if "lf" in e:
+        #             text = (
+        #                 f'{e["length"]:g} × {e["width"]:g} = '
+        #                 f'{e["area"]:g}     '
+        #                 #f'{e["lf"]:g} LF'
+        #             )
+        #         else:
+        #             if "atons" in e:
+        #                 text = (
+        #                     f'{e["length"]:g} × {e["width"]:g} = '
+        #                     f'{e["area"]:g}     '
+        #                     #f'{e["atons"]:g} TN'
+        #                 )
+        #             elif "btons" in e:
+        #                 text = (
+        #                     f'{e["length"]:g} × {e["width"]:g} = '
+        #                     f'{e["area"]:g}     '
+        #                     #f'{e["btons"]:g} TN'
+        #                 )
+
+        #             elif "yds" in e:
+        #                 text = (
+        #                     f'{e["length"]:g} × {e["width"]:g} = '
+        #                     f'{e["area"]:g}     '
+        #                     #f'{e["yds"]:g} YDS'
+        #                 )
                     
-                    elif "cyds" in e:
-                        text = (
-                            f'{e["length"]:g} × {e["width"]:g} = '
-                            f'{e["area"]:g}     '
-                            #f'{e["cyds"]:g} CY'
-                        )
+        #             elif "cyds" in e:
+        #                 text = (
+        #                     f'{e["length"]:g} × {e["width"]:g} = '
+        #                     f'{e["area"]:g}     '
+        #                     #f'{e["cyds"]:g} CY'
+        #                 )
 
-                    else:
-                        text = (
-                            f'{e["length"]:g} × {e["width"]:g} = '
-                            f'{e["area"]:g} '
-                        )
+        #             else:
+        #                 text = (
+        #                     f'{e["length"]:g} × {e["width"]:g} = '
+        #                     f'{e["area"]:g} '
+        #                 )
 
-                output.append(text)
+        #         output.append(text)
 
-            print("          ".join(output))
+        #     print("          ".join(output))
 
-        total_area = get_total_area(name)
-        print(f"\nTotal Area: {total_area:g} SF")
+        total_area = get_total_area(name, start_index)
         print("\n-------------------------")
+        print(f"Total Area: {total_area:g} SF")
+        print("-------------------------\n")
 
         while True:
-            again = input("\nAdd another area? (Y/N): ").upper()
+            again = input("\nAdd Another Area? (Y/N/U): ").upper()
         
-            if again in ("Y", "N"):
+            if again in ("Y", "N", "U"):
                 break
         
             print(
                 "\nINVALID SELECTION, "
                 "PLEASE ENTER Y OR N"
             )
+        
+        if again == "U":
+            undo_last_area(
+                name,
+                start_index
+            )
+
+            continue
         
         if again == "N":
         
@@ -1454,21 +1796,54 @@ def enter_area(
         
             while True:
                 deduct = input(
-                    "Add Deduction Area? (Y/N): ").upper()
-                print("\n-------------------------")
+                    "Add Deduction Area? (Y/N/U): ").upper()
         
-                if deduct in ("Y", "N"):
+                if deduct in ("Y", "N", "U"):
                     break
         
                 print(
                     "\nINVALID SELECTION, "
                     "PLEASE ENTER Y OR N"
                 )
-        
+
             if deduct == "Y":
                 deduction = DSF(name, crack, start_index)
             else:
                 deduction = 0
+
+            # ------------------------------------------------------
+            # SAVE COMPLETE AREA GROUP FOR REUSE
+            # ------------------------------------------------------
+
+            areas_to_save = []
+
+            for e in takeoffs[name][start_index:]:
+
+                if "area" in e:
+
+                    areas_to_save.append({
+                        "length": e["length"],
+                        "width": e["width"],
+                        "area": e["area"]
+                    })
+
+            deductions_to_save = []
+
+            for e in takeoffs[name][start_index:]:
+
+                if "deduction" in e:
+
+                    deductions_to_save.append({
+                        "length": e["deduction_length"],
+                        "width": e["deduction_width"],
+                        "area": e["deduction"]
+                    })
+
+            save_area(
+                name,
+                areas_to_save,
+                deductions_to_save
+            )
                     
             total_sf = 0
             total_lf = 0
@@ -1794,6 +2169,7 @@ while True:
 
     #    else:
     #        print("Invalid Selection")
+
     elif choice == "2":
 
         used_selections.add(choice)
@@ -1803,7 +2179,13 @@ while True:
         print("1. One Coat")
         print("2. Two Coat")
 
-        coat_choice = input("\nSelection > ")
+        coat_choice = input(
+            "\nSelection > "
+        )
+
+        # ----------------------------------------------------------
+        # ONE COAT
+        # ----------------------------------------------------------
 
         if coat_choice == "1":
 
@@ -1831,10 +2213,24 @@ while True:
 
                 if reuse_choice == "Y":
 
+                    start_index = len(
+                        takeoffs[
+                            "Apply Seal Coat\n"
+                        ]
+                    )
+
                     reused = reuse_existing_areas(
                         "Apply Seal Coat\n",
                         gallons=rate
                     )
+
+                    if reused:
+
+                        finish_takeoff(
+                            "Apply Seal Coat\n",
+                            start_index,
+                            gallons=rate
+                        )
 
             if not reused:
 
@@ -1842,6 +2238,10 @@ while True:
                     "Apply Seal Coat\n",
                     gallons=rate
                 )
+
+        # ----------------------------------------------------------
+        # TWO COAT
+        # ----------------------------------------------------------
 
         elif coat_choice == "2":
 
@@ -1873,10 +2273,24 @@ while True:
 
                 if reuse_choice == "Y":
 
+                    start_index = len(
+                        takeoffs[
+                            "Apply Seal Coat\n"
+                        ]
+                    )
+
                     reused = reuse_existing_areas(
                         "Apply Seal Coat\n",
                         gallons=(rate1, rate2)
                     )
+
+                    if reused:
+
+                        finish_takeoff(
+                            "Apply Seal Coat\n",
+                            start_index,
+                            gallons=(rate1, rate2)
+                        )
 
             if not reused:
 
@@ -1887,7 +2301,9 @@ while True:
 
         else:
 
-            print("Invalid Selection")
+            print(
+                "\nINVALID SELECTION"
+            )
 
 
     # Re-Stripe Existing Layout
@@ -1934,10 +2350,21 @@ while True:
 
             if reuse_choice == "Y":
 
+                start_index = len(
+                    takeoffs["Construct Asphalt Paving\n"]
+                )
+
                 reused = reuse_existing_areas(
                     "Construct Asphalt Paving\n",
                     asphalt=asphalt
                 )
+
+                if reused:
+
+                    finish_takeoff(
+                        "Construct Asphalt Paving\n",
+                        start_index
+                    )
 
         if not reused:
 
@@ -1945,6 +2372,7 @@ while True:
                 "Construct Asphalt Paving\n",
                 asphalt=asphalt
             )
+
 
 
     #elif choice == "5":
@@ -1990,11 +2418,22 @@ while True:
 
             if reuse_choice == "Y":
 
+                start_index = len(
+                    takeoffs["Construct Asphalt Over Base\n"]
+                )
+
                 reused = reuse_existing_areas(
                     "Construct Asphalt Over Base\n",
                     asphalt=asphalt,
                     base=base
                 )
+
+                if reused:
+
+                    finish_takeoff(
+                        "Construct Asphalt Over Base\n",
+                        start_index
+                    )
 
         if not reused:
 
@@ -2003,7 +2442,6 @@ while True:
                 asphalt=asphalt,
                 base=base
             )
-
 
     # elif choice == "6":
     #     used_selections.add(choice)
@@ -2090,11 +2528,23 @@ while True:
 
             if reuse_choice == "Y":
 
+                start_index = len(
+                    takeoffs["Construct PCC Walkway\n"]
+                )
+
                 reused = reuse_existing_areas(
                     "Construct PCC Walkway\n",
                     concrete=concrete,
                     reinforcements=reinforcements
                 )
+
+                if reused:
+
+                    finish_takeoff(
+                        "Construct PCC Walkway\n",
+                        start_index,
+                        reinforcements=reinforcements
+                    )
 
         if not reused:
 
@@ -2141,10 +2591,21 @@ while True:
 
             if reuse_choice == "Y":
 
+                start_index = len(
+                    takeoffs["Earthwork\n"]
+                )
+
                 reused = reuse_existing_areas(
                     "Earthwork\n",
                     dirt=dirt
                 )
+
+                if reused:
+
+                    finish_takeoff(
+                        "Earthwork\n",
+                        start_index
+                    )
 
         if not reused:
 
@@ -2328,26 +2789,42 @@ while True:
 
                     print("     Area:")
 
-                    items_per_row = 4
+                    group_sf = sum(
+                        e["area"]
+                        for e in group
+                    )
 
-                    for i in range(0, len(group), items_per_row):
-                        row_entries = group[
-                            i:i + items_per_row
-                        ]
+                    group_lf = sum(
+                        e["lf"]
+                        for e in group
+                    )
 
-                        output = []
+                    print_area_columns(
+                        group,
+                        columns=4,
+                        indent="       "
+                    )
 
-                        for e in row_entries:
-                            group_sf += e["area"]
-                            group_lf += e["lf"]
+                    # items_per_row = 4
 
-                            output.append(
-                                f'  {e["length"]:g} × '
-                                f'{e["width"]:g} = '
-                                f'{e["area"]:g} '
-                            )
+                    # for i in range(0, len(group), items_per_row):
+                    #     row_entries = group[
+                    #         i:i + items_per_row
+                    #     ]
 
-                        print("     " + "     ".join(output))
+                    #     output = []
+
+                    #     for e in row_entries:
+                    #         group_sf += e["area"]
+                    #         group_lf += e["lf"]
+
+                    #         output.append(
+                    #             f'  {e["length"]:g} × '
+                    #             f'{e["width"]:g} = '
+                    #             f'{e["area"]:g} '
+                    #         )
+
+                    #     print("     " + "     ".join(output))
 
                     # -----------------------------
                     # DEDUCTIONS
@@ -2375,25 +2852,36 @@ while True:
                     if deduction_group:
                         print("\n     Deductions:")
 
-                        items_per_row = 4
+                        group_deduction = sum(
+                            e["deduction"]
+                            for e in deduction_group
+                        )
 
-                        for i in range(0, len(deduction_group), items_per_row):
-                            row_entries = deduction_group[
-                                i:i + items_per_row
-                            ]
+                        print_deduction_columns(
+                            deduction_group,
+                            columns=4,
+                            indent="       "
+                        )
 
-                            output = []
+                        # items_per_row = 4
 
-                            for e in row_entries:
-                                group_deduction += e["deduction"]
+                        # for i in range(0, len(deduction_group), items_per_row):
+                        #     row_entries = deduction_group[
+                        #         i:i + items_per_row
+                        #     ]
 
-                                output.append(
-                                    f'  <{e["deduction_length"]:g} × '
-                                    f'{e["deduction_width"]:g}> = '
-                                    f'{e["deduction"]:g} '
-                                )
+                        #     output = []
 
-                            print("     " + "     ".join(output))
+                        #     for e in row_entries:
+                        #         group_deduction += e["deduction"]
+
+                        #         output.append(
+                        #             f'  <{e["deduction_length"]:g} × '
+                        #             f'{e["deduction_width"]:g}> = '
+                        #             f'{e["deduction"]:g} '
+                        #         )
+
+                        #     print("     " + "     ".join(output))
                     # -----------------------------
                     # TOTALS
                     # -----------------------------
@@ -2541,38 +3029,25 @@ while True:
                         i:i + items_per_row
                     ]
 
-                    print(
-                        "  ".join(
-                            f'    {e["length"]:g} × '
-                            f'{e["width"]:g} = '
-                            f'{e["area"]:g} '
-                            for e in row_entries
-                            ) 
+                    print_area_columns(
+                        area_entries,
+                        columns = 4,
+                        indent = "    "
                     )
 
             if deduction > 0 and name != "Hot Rubberized CrackFill\n":
-                print(f"\n  Deduction Areas:")
+                print("\n  Deduction Areas:")
 
-                area_entries = [
-                    e for e in entries 
+                deduction_entries = [
+                    e for e in entries
                     if "deduction" in e
                 ]
 
-                items_per_row = 4
-
-                for i in range(0, len(area_entries), items_per_row):
-                    row_entries = area_entries[
-                        i:i + items_per_row
-                    ]
-
-                    print(
-                        "  ".join(
-                            f'    <{e["deduction_length"]:g} × '
-                            f'{e["deduction_width"]:g}> = '
-                            f'{e["deduction"]:g} '
-                            for e in row_entries
-                        )
-                    )
+                print_deduction_columns(
+                    deduction_entries,
+                    columns=4,
+                    indent="    "
+                )
 
             if deduction > 0 and name != "Hot Rubberized CrackFill\n":
                 print(f"\n  Gross Area: {gross_sf:g} SF")
@@ -2588,7 +3063,7 @@ while True:
 
             if total_gal > 0:
                 markup_gal = math.ceil(total_gal * markup)
-                total_gal = math.ceil(total_gal)
+                total_gal = total_gal
                 print(
                     f"  {coat_type} Total Gallons: "
                     f"  {total_gal:g} ----> {BOLD}{markup_gal:g} GAL{RESET}"
@@ -2599,7 +3074,7 @@ while True:
 
             if total_atons > 0:
                 markup_atons = math.ceil(total_atons * markup)
-                total_atons = math.ceil(total_atons)
+                total_atons = total_atons
                 print(
                     f"  Total AC TNs: "
                     f"  {total_atons:g} ----> {BOLD}{markup_atons:g} TNs{RESET} AC"
@@ -2607,7 +3082,7 @@ while True:
 
             if total_btons > 0:
                 markup_btons = math.ceil(total_btons * markup)
-                total_btons = math.ceil(total_btons)
+                total_btons = total_btons
                 print(
                     f"  Total BASE TNs: "
                     f"  {total_btons:g} ----> {BOLD}{markup_btons:g} TNs{RESET} BASE"
@@ -2615,7 +3090,7 @@ while True:
 
             if total_yds > 0:
                 markup_yds = math.ceil(total_yds * markup)
-                total_yds = math.ceil(total_yds)
+                total_yds = total_yds
                 print(
                     f"  Total PCC yds: "
                     f"  {total_yds:g} ----> {BOLD}{markup_yds:g} yd{RESET} PCC"
@@ -2624,7 +3099,7 @@ while True:
                 if reinforcements == "Rebar":
                     rebar = (total_yds / 2) * 50 * 2 / 18
                     markup_rebar = math.ceil(rebar * markup)
-                    total_rebar = math.ceil(rebar)
+                    total_rebar = rebar
 
                     print(
                         f"  Rebar: "
@@ -2637,8 +3112,8 @@ while True:
 
                     markup_rolls = math.ceil(rolls * markup)
                     markup_sheets = math.ceil(sheets * markup)
-                    total_rolls = math.ceil(rolls)
-                    total_sheets = math.ceil(sheets)
+                    total_rolls = rolls
+                    total_sheets = sheets
 
                     print(
                         f"  Wiremesh Rolls: "
@@ -2652,7 +3127,7 @@ while True:
 
             if total_cyds > 0:
                 markup_cyds = math.ceil(total_cyds * markup)
-                total_cyds = math.ceil(total_cyds)
+                total_cyds = total_cyds
                 print(
                     f"  Total Dirt cyds: "
                     f"  {total_cyds:g} ----> {BOLD}{markup_cyds:g} cy{RESET}"
