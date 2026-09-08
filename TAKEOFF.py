@@ -159,10 +159,6 @@ def reuse_existing_areas(
     print("\nAVAILABLE AREA GROUPS")
     print("=====================")
 
-    # ----------------------------------------------------------
-    # DISPLAY GROUPS
-    # ----------------------------------------------------------
-
     group_choices = {}
 
     for group_number, group in enumerate(area_library, start=1):
@@ -176,32 +172,55 @@ def reuse_existing_areas(
             for area in group["areas"]
         )
 
+        total_deduction = sum(
+            d["area"]
+            for d in group.get("deductions", [])
+        )
+
+        net_area = max(
+            total_area - total_deduction,
+            0
+        )
+
         print(
             f"\n{group_number}. "
             f"{source.upper()} "
-            f"({total_area:g} SF)"
+            f"(NET: {net_area:g} SF)"
         )
 
-        for area in group["areas"]:
+        print("     Areas:")
 
+        for area in group["areas"]:
             print(
-                f"     {area['length']:g} × "
+                f"       {area['length']:g} × "
                 f"{area['width']:g} = "
                 f"{area['area']:g} SF"
             )
 
-        # Show deductions if there are any
-        if group["deductions"]:
+        print("     --------------------------")
+        print(
+            f"{BOLD}     Total Areas: "
+            f"{total_area:g} SF{RESET}"
+        )
+        print("     --------------------------")
 
-            total_deduction = sum(
-                d["area"]
-                for d in group["deductions"]
-            )
+        if group.get("deductions"):
 
+            print("     Deductions:")
+
+            for d in group["deductions"]:
+                print(
+                    f"       <{d['length']:g} × "
+                    f"{d['width']:g}> = "
+                    f"{d['area']:g} SF"
+                )
+
+            print("     --------------------------")
             print(
-                f"     Deductions: "
-                f"{total_deduction:g} SF"
+                f"{BOLD}     Total Deduction: "
+                f"{total_deduction:g} SF{RESET}"
             )
+            print("     --------------------------")
 
     print("\n  A. USE ALL GROUPS")
     print("  B. CANCEL")
@@ -259,13 +278,19 @@ def reuse_existing_areas(
             )
 
     # ----------------------------------------------------------
-    # COPY ENTIRE GROUPS
+    # COPY GROUPS
     # ----------------------------------------------------------
 
     total_reused_area = 0
+    total_reused_deduction = 0
     total_reused_areas = 0
+    total_reused_deductions = 0
 
     for group in selected_groups:
+
+        # ======================================================
+        # COPY AREAS
+        # ======================================================
 
         for old_area in group["areas"]:
 
@@ -361,6 +386,7 @@ def reuse_existing_areas(
             # --------------------------------------------------
 
             if gallons is not None:
+
                 if isinstance(gallons, tuple):
 
                     coat1 = (
@@ -395,6 +421,43 @@ def reuse_existing_areas(
             total_reused_area += area
             total_reused_areas += 1
 
+        # ======================================================
+        # COPY DEDUCTIONS WITH THE GROUP
+        # ======================================================
+
+        for old_deduction in group.get("deductions", []):
+
+            deduction_length = old_deduction["length"]
+            deduction_width = old_deduction["width"]
+            deduction_area = old_deduction["area"]
+
+            deduction_entry = {
+                "deduction_length": deduction_length,
+                "deduction_width": deduction_width,
+                "deduction": deduction_area
+            }
+
+            # CrackFill needs the crack spacing attached
+            # to the deduction so it stays with the same group.
+            if crack is not None:
+                deduction_entry["crack_ft"] = crack
+
+            takeoffs[target_name].append(
+                deduction_entry
+            )
+
+            total_reused_deduction += deduction_area
+            total_reused_deductions += 1
+
+    # ----------------------------------------------------------
+    # RESULTS
+    # ----------------------------------------------------------
+
+    net_reused_area = max(
+        total_reused_area - total_reused_deduction,
+        0
+    )
+
     print(
         f"\n{len(selected_groups)} "
         f"group(s) reused."
@@ -406,11 +469,313 @@ def reuse_existing_areas(
     )
 
     print(
-        f"Reused Area: "
+        f"{total_reused_deductions} "
+        f"deduction(s) reused."
+    )
+
+    print(
+        f"Gross Reused Area: "
         f"{total_reused_area:g} SF"
     )
 
+    if total_reused_deduction > 0:
+
+        print(
+            f"Reused Deduction: "
+            f"{total_reused_deduction:g} SF"
+        )
+
+        print(
+            f"Net Reused Area: "
+            f"{net_reused_area:g} SF"
+        )
+
+    else:
+
+        print(
+            f"Reused Area: "
+            f"{total_reused_area:g} SF"
+        )
+
     return True
+
+# DON NOT DELETE DEF REUSE_EXISTING_AREAS MIGHT USE IT AGAIN
+# def reuse_existing_areas(
+#     target_name,
+#     asphalt=None,
+#     base=None,
+#     concrete=None,
+#     dirt=None,
+#     crack=None,
+#     crack_width=None,
+#     crack_depth=None,
+#     overband_width=None,
+#     overband_thickness=None,
+#     product=None,
+#     box_size=None,
+#     gallons=None,
+#     reinforcements=None
+# ):
+
+#     if not area_library:
+#         print("\nNO EXISTING AREA GROUPS AVAILABLE.")
+#         return False
+
+#     print("\nAVAILABLE AREA GROUPS")
+#     print("=====================")
+
+#     # ----------------------------------------------------------
+#     # DISPLAY GROUPS
+#     # ----------------------------------------------------------
+
+#     group_choices = {}
+
+#     for group_number, group in enumerate(area_library, start=1):
+
+#         source = group["source"]
+
+#         group_choices[group_number] = group
+
+#         total_area = sum(
+#             area["area"]
+#             for area in group["areas"]
+#         )
+
+#         print(
+#             f"\n{group_number}. "
+#             f"{source.upper()} "
+#             f"({total_area:g} SF)"
+#         )
+
+#         for area in group["areas"]:
+
+#             print(
+#                 f"     {area['length']:g} × "
+#                 f"{area['width']:g} = "
+#                 f"{area['area']:g} SF"
+#             )
+
+#         # Show deductions if there are any
+#         if group["deductions"]:
+
+#             total_deduction = sum(
+#                 d["area"]
+#                 for d in group["deductions"]
+#             )
+
+#             print(
+#                 f"     Deductions: "
+#                 f"{total_deduction:g} SF"
+#             )
+
+#     print("\n  A. USE ALL GROUPS")
+#     print("  B. CANCEL")
+
+#     # ----------------------------------------------------------
+#     # SELECT GROUPS
+#     # ----------------------------------------------------------
+
+#     while True:
+
+#         selection = input(
+#             "\nSelect group(s) to reuse "
+#             "(ex. 1,3 or A): "
+#         ).upper().strip()
+
+#         if selection == "B":
+#             return False
+
+#         if selection == "A":
+
+#             selected_groups = list(
+#                 area_library
+#             )
+
+#             break
+
+#         try:
+
+#             numbers = [
+#                 int(x.strip())
+#                 for x in selection.split(",")
+#             ]
+
+#             if not numbers:
+#                 raise ValueError
+
+#             if any(
+#                 number not in group_choices
+#                 for number in numbers
+#             ):
+#                 raise ValueError
+
+#             selected_groups = [
+#                 group_choices[number]
+#                 for number in numbers
+#             ]
+
+#             break
+
+#         except ValueError:
+
+#             print(
+#                 "\nINVALID SELECTION."
+#                 "\nExample: 1,3"
+#             )
+
+#     # ----------------------------------------------------------
+#     # COPY ENTIRE GROUPS
+#     # ----------------------------------------------------------
+
+#     total_reused_area = 0
+#     total_reused_areas = 0
+
+#     for group in selected_groups:
+
+#         for old_area in group["areas"]:
+
+#             length = old_area["length"]
+#             width = old_area["width"]
+#             area = old_area["area"]
+
+#             new_entry = {
+#                 "length": length,
+#                 "width": width,
+#                 "area": area
+#             }
+
+#             # --------------------------------------------------
+#             # ASPHALT
+#             # --------------------------------------------------
+
+#             if asphalt is not None:
+
+#                 new_entry["atons"] = (
+#                     (area / 9)
+#                     * 0.055
+#                     * asphalt
+#                 )
+
+#                 new_entry["asphalt_inch"] = asphalt
+
+#             # --------------------------------------------------
+#             # BASE
+#             # --------------------------------------------------
+
+#             if base is not None:
+
+#                 new_entry["btons"] = (
+#                     (area / 9)
+#                     * 0.054
+#                     * base
+#                 )
+
+#                 new_entry["base_inch"] = base
+
+#             # --------------------------------------------------
+#             # CONCRETE
+#             # --------------------------------------------------
+
+#             if concrete is not None:
+
+#                 new_entry["yds"] = (
+#                     area
+#                     * (concrete / 12)
+#                     / 27
+#                 )
+
+#                 new_entry["concrete_inch"] = concrete
+#                 new_entry["reinforcements"] = reinforcements
+
+#             # --------------------------------------------------
+#             # EARTHWORK
+#             # --------------------------------------------------
+
+#             if dirt is not None:
+
+#                 new_entry["cyds"] = (
+#                     area
+#                     * (dirt / 12)
+#                     / 27
+#                 )
+
+#                 new_entry["dirt_inch"] = dirt
+
+#             # --------------------------------------------------
+#             # CRACKFILL
+#             # --------------------------------------------------
+
+#             if crack is not None:
+
+#                 new_entry["lf"] = (
+#                     (length / crack)
+#                     * width
+#                     * 2
+#                 )
+
+#                 new_entry["crack_ft"] = crack
+#                 new_entry["crack_width"] = crack_width
+#                 new_entry["crack_depth"] = crack_depth
+#                 new_entry["overband_width"] = overband_width
+#                 new_entry["overband_thickness"] = overband_thickness
+#                 new_entry["product"] = product
+#                 new_entry["box_size"] = box_size
+
+#             # --------------------------------------------------
+#             # SEAL COAT
+#             # --------------------------------------------------
+
+#             if gallons is not None:
+#                 if isinstance(gallons, tuple):
+
+#                     coat1 = (
+#                         area / 1000
+#                     ) * gallons[0]
+
+#                     coat2 = (
+#                         area / 1000
+#                     ) * gallons[1]
+
+#                     total_gallons = (
+#                         coat1 + coat2
+#                     )
+
+#                     coat_type = "TWO COAT"
+
+#                 else:
+
+#                     total_gallons = (
+#                         area / 1000
+#                     ) * gallons
+
+#                     coat_type = "ONE COAT"
+
+#                 new_entry["gallons"] = total_gallons
+#                 new_entry["coat"] = coat_type
+
+#             takeoffs[target_name].append(
+#                 new_entry
+#             )
+
+#             total_reused_area += area
+#             total_reused_areas += 1
+
+#     print(
+#         f"\n{len(selected_groups)} "
+#         f"group(s) reused."
+#     )
+
+#     print(
+#         f"{total_reused_areas} "
+#         f"area(s) reused."
+#     )
+
+#     print(
+#         f"Reused Area: "
+#         f"{total_reused_area:g} SF"
+#     )
+
+#     return True
 
 
 def finish_takeoff(
@@ -2976,9 +3341,7 @@ while True:
                         f"{total_material:,.2f} LB"
                     )
 
-                    box_count = math.ceil(
-                        total_material / group[0]["box_size"]
-                    )
+                    box_count = total_material / group[0]["box_size"]
 
                     print(
                         f"\n     {BOLD}PRODUCT: {group[0]['product']}{RESET}"
