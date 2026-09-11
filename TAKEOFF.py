@@ -515,6 +515,11 @@ def reuse_existing_areas(
             # to the deduction so it stays with the same group.
             if crack is not None:
                 deduction_entry["crack_ft"] = crack
+                deduction_entry["product"] = product
+                deduction_entry["crack_width"] = crack_width
+                deduction_entry["crack_depth"] = crack_depth
+                deduction_entry["overband_width"] = overband_width
+                deduction_entry["overband_thickness"] = overband_thickness
 
             takeoffs[target_name].append(
                 deduction_entry
@@ -886,8 +891,13 @@ def finish_takeoff(
 
             deduction = DSF(
                 name,
-                crack,
-                start_index
+                crack_ft=crack,
+                start_index=start_index,
+                product=product,
+                crack_width=crack_width,
+                crack_depth=crack_depth,
+                overband_width=overband_width,
+                overband_thickness=overband_thickness
             )
 
         else:
@@ -1885,7 +1895,17 @@ def export_to_excel():
 def SF(length, width):
     return length * width
 
-def DSF(name, crack_ft=None, start_index=0):
+def DSF(
+        name,
+        crack_ft=None,
+        start_index=0,
+        product=None,
+        crack_width=None,
+        crack_depth=None,
+        overband_width=None,
+        overband_thickness=None
+    ):
+
 
     while True:
 
@@ -1902,6 +1922,11 @@ def DSF(name, crack_ft=None, start_index=0):
 
         if crack_ft is not None:
             entry["crack_ft"] = crack_ft
+            entry["product"] = product
+            entry["crack_width"] = crack_width
+            entry["crack_depth"] = crack_depth
+            entry["overband_width"] = overband_width
+            entry["overband_thickness"] = overband_thickness
 
         takeoffs[name].append(entry)
 
@@ -2253,9 +2278,19 @@ def enter_area(
                 )
 
             if deduct == "Y":
-                deduction = DSF(name, crack, start_index)
+                deduction = DSF(
+                    name,
+                    crack_ft=crack,
+                    start_index=start_index,
+                    product=product,
+                    crack_width=crack_width,
+                    crack_depth=crack_depth,
+                    overband_width=overband_width,
+                    overband_thickness=overband_thickness
+                )
             else:
                 deduction = 0
+
 
             # ------------------------------------------------------
             # SAVE COMPLETE AREA GROUP FOR REUSE
@@ -3133,8 +3168,8 @@ while True:
                     total_lf += e["lf"]
 
                 if "gallons" in e:
-                    total_gal = e["gallons"]
                     coat_type = e["coat"]
+                    #total_gal += e["gallons"]
 
                 if "buckets" in e:
                     total_buckets += e["buckets"]
@@ -3153,6 +3188,11 @@ while True:
 
                 if "reinforcements" in e:
                     reinforcements = e["reinforcements"]
+
+            if coat_type == "ONE COAT":
+                total_gal = (total_sf / 1000) * rate
+            if coat_type == "TWO COAT":
+                total_gal = (total_sf / 1000) * (rate1 + rate2)
 
             #gross_sf = total_sf
             #total_sf = gross_sf - deduction
@@ -3367,12 +3407,18 @@ while True:
                     # -----------------------------
                     # CRACKFILL MATERIAL CALCULATION
                     # -----------------------------
+                    print("\n     ------------------------")
+                    print("     Gross_SF: ", gross_sf)
+                    print("     Deduction: ", deduction)
+                    print("     ------------------------")
+                    print("     Total SF: ", total_sf)
+                    print("     Total LF: ", total_lf)
+                    print("     ------------------------")
 
                     product = group[0].get(
                         "product",
                         ""
                     )
-
 
                     # ==========================================================
                     # MASTIC D
@@ -3754,6 +3800,13 @@ while True:
             if total_gal > 0:
                 markup_gal = math.ceil(total_gal * markup)
                 total_gal = total_gal
+                #total_gal = sum(e["area"] for e in area_entries)
+                if coat_type == "TWO COAT":
+                    print(f"\n  Total: {total_sf:g} SF" + " @ " + f"{rate1} GAL / " + f"{rate2} GAL" + " = " + f"{total_gal:g} GAL")
+                    #print(f"  Total: {total_sf:g} SF" + " @ " + f"{rate2} GAL" + " = " + f"{total_gal:g} GAL")
+                else:
+                    print(f"\n  Total: {total_sf:g} SF" + " @ " + f"{rate} GAL" + " = " + f"{total_gal:g} GAL")
+
                 print(
                     f"  {coat_type} Total Gallons: "
                     f"  {total_gal:g} ----> {BOLD}{markup_gal:g} GAL{RESET}"
@@ -3764,7 +3817,9 @@ while True:
 
             if total_atons > 0:
                 markup_atons = math.ceil(total_atons * markup)
+                #total_atons = sum(e["area"] for e in area_entries)
                 total_atons = total_atons
+                print(f"\n  Total: {total_sf:g} SF" + " @ " + f"{asphalt} AC" + " = " + f"{total_atons:g} TN")
                 print(
                     f"  Total AC TNs: "
                     f"  {total_atons:g} ----> {BOLD}{markup_atons:g} TNs{RESET} AC"
@@ -3772,7 +3827,9 @@ while True:
 
             if total_btons > 0:
                 markup_btons = math.ceil(total_btons * markup)
+                #total_btons = sum(e["area"] for e in area_entries)
                 total_btons = total_btons
+                print(f"\n  Total: {total_sf:g} SF" + " @ " + f"{base} BASE" + " = " + f"{total_btons:g} TN")
                 print(
                     f"  Total BASE TNs: "
                     f"  {total_btons:g} ----> {BOLD}{markup_btons:g} TNs{RESET} BASE"
@@ -3780,7 +3837,9 @@ while True:
 
             if total_yds > 0:
                 markup_yds = math.ceil(total_yds * markup)
+                #total_yds = sum(e["area"] for e in area_entries)
                 total_yds = total_yds
+                print(f"\n  Total: {total_sf:g} SF" + " @ " + f"{concrete} PCC" + " = " + f"{total_yds:g} yd")
                 print(
                     f"  Total PCC yds: "
                     f"  {total_yds:g} ----> {BOLD}{markup_yds:g} yd{RESET} PCC"
@@ -3818,6 +3877,7 @@ while True:
             if total_cyds > 0:
                 markup_cyds = math.ceil(total_cyds * markup)
                 total_cyds = total_cyds
+                print(f"\n  Total: {total_sf:g} SF" + " @ " + f"{dirt} DIRT" + " = " + f"{total_cyds:g} cy")
                 print(
                     f"  Total Dirt cyds: "
                     f"  {total_cyds:g} ----> {BOLD}{markup_cyds:g} cy{RESET}"
