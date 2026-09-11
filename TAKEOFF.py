@@ -8,16 +8,6 @@ import math
 BOLD = "\033[1m"
 RESET = "\033[0m"
 
-#print("""
-#██████╗ ███████╗       ███████╗████████╗██████╗ ██╗██████╗ ███████╗
-#██╔══██╗██╔════╝       ██╔════╝╚══██╔══╝██╔══██╗██║██╔══██╗██╔════╝
-#██████╔╝█████╗         ███████╗   ██║   ██████╔╝██║██████╔╝█████╗
-#██╔══██╗██╔══╝         ╚════██║   ██║   ██╔══██╗██║██╔═══╝ ██╔══╝
-#██████╔╝███████╗       ███████║   ██║   ██║  ██║██║██║     ███████╗
-#╚═════╝ ╚══════╝       ╚══════╝   ╚═╝   ╚═╝  ╚═╝╚═╝╚═╝     ╚══════╝
-#""")
-
-
 takeoffs = {
     "Hot Rubberized CrackFill\n": [],
     "Apply Seal Coat\n": [],
@@ -31,6 +21,82 @@ takeoffs = {
 }
 used_selections = set()
 area_library = []
+
+# ==========================================================
+# CRACKFILL PRODUCT CALCULATIONS
+# ==========================================================
+
+def calculate_mastic_d(
+    total_lf,
+    crack_width,
+    crack_depth,
+    overband_width,
+    overband_thickness
+):
+
+    crack_volume = (
+        total_lf * 12 * crack_width * crack_depth
+    )
+
+    # Cubic inches of overband material
+    overband_volume = (
+        total_lf * 12 * overband_width * overband_thickness
+    )
+
+    total_volume = (
+        crack_volume + overband_volume
+    )
+
+    # Convert cubic inches to gallons
+    total_gallons = total_volume / 231
+
+    return {
+        "crack_volume": crack_volume,
+        "overband_volume": overband_volume,
+        "total_volume": total_volume,
+        "total_gallons": total_gallons
+    }
+
+
+def calculate_elastoflex_670(
+    total_lf,
+    crack_width,
+    crack_depth,
+    overband_width,
+    overband_thickness
+):
+
+    crack_volume = (
+        total_lf * 12 * crack_width * crack_depth
+    )
+
+    # Cubic inches of overband material
+    overband_volume = (
+        total_lf * 12 * overband_width * overband_thickness
+    )
+
+    total_volume = (
+        crack_volume + overband_volume
+    )
+
+    # Convert cubic inches to gallons
+    total_gallons = total_volume / 231
+
+    # Maxwell's calculator allows product density
+    # to be used in lbs/gal.
+    elastoflex_density = 10.43
+
+    total_lbs = (
+        total_gallons * elastoflex_density
+    )
+
+    return {
+        "crack_volume": crack_volume,
+        "overband_volume": overband_volume,
+        "total_volume": total_volume,
+        "total_gallons": total_gallons,
+        "total_lbs": total_lbs
+    }
 
 def print_area_columns(entries, columns=4, indent=""):
     if not entries:
@@ -791,35 +857,42 @@ def finish_takeoff(
     start_index,
     crack=None,
     gallons=None,
-    reinforcements=None
+    reinforcements=None,
+    reused=False
 ):
     print("\n-------------------------")
-
-    while True:
-
-        deduct = input(
-            "Add Deduction Area? (Y/N): "
-        ).upper()
-
-        if deduct in ("Y", "N"):
-            break
-
-        print(
-            "\nINVALID SELECTION, "
-            "PLEASE ENTER Y OR N"
-        )
-
-    if deduct == "Y":
-
-        deduction = DSF(
-            name,
-            crack,
-            start_index
+    if reused:
+        deduction = sum(
+            e["deduction"]
+            for e in takeoffs[name][start_index:]
+            if "deduction" in e
         )
 
     else:
+        while True:
+            deduct = input(
+                "Add Deduction Area? (Y/N): "
+            ).upper()
 
-        deduction = 0
+            if deduct in ("Y", "N"):
+                break
+
+            print(
+                "\nINVALID SELECTION, "
+                "PLEASE ENTER Y OR N"
+            )
+
+        if deduct == "Y":
+
+            deduction = DSF(
+                name,
+                crack,
+                start_index
+            )
+
+        else:
+
+            deduction = 0
 
     total_sf = 0
     total_lf = 0
@@ -2602,7 +2675,8 @@ while True:
                         finish_takeoff(
                             "Apply Seal Coat\n",
                             start_index,
-                            gallons=rate
+                            gallons=rate,
+                            reused=True
                         )
 
             if not reused:
@@ -2662,7 +2736,8 @@ while True:
                         finish_takeoff(
                             "Apply Seal Coat\n",
                             start_index,
-                            gallons=(rate1, rate2)
+                            gallons=(rate1, rate2),
+                            reused=True
                         )
 
             if not reused:
@@ -2680,12 +2755,12 @@ while True:
 
 
     # Re-Stripe Existing Layout
-    #elif choice == "3":
-    #    used_selections.add(choice)
+    elif choice == "3":
+        used_selections.add(choice)
 
-    #    enter_buckets(
-    #        f"Re-Stripe Existing Layout\n"
-    #    )
+        enter_buckets(
+            f"Re-Stripe Existing Layout\n"
+        )
 
     #elif choice == "4":
     #    used_selections.add(choice)
@@ -2736,7 +2811,8 @@ while True:
 
                     finish_takeoff(
                         "Construct Asphalt Paving\n",
-                        start_index
+                        start_index,
+                        reused=True
                     )
 
         if not reused:
@@ -2805,7 +2881,8 @@ while True:
 
                     finish_takeoff(
                         "Construct Asphalt Over Base\n",
-                        start_index
+                        start_index,
+                        reused=True
                     )
 
         if not reused:
@@ -2916,7 +2993,8 @@ while True:
                     finish_takeoff(
                         "Construct PCC Walkway\n",
                         start_index,
-                        reinforcements=reinforcements
+                        reinforcements=reinforcements,
+                        reused=True
                     )
 
         if not reused:
@@ -2977,7 +3055,8 @@ while True:
 
                     finish_takeoff(
                         "Earthwork\n",
-                        start_index
+                        start_index,
+                        reused=True
                     )
 
         if not reused:
@@ -3121,18 +3200,33 @@ while True:
                 crack_groups = {}
 
                 for e in entries:
+
                     if "area" not in e:
                         continue
 
-                    crack_ft = e.get("crack_ft", 0)
+                    group_key = (
+                        round(e.get("crack_ft", 0), 6),
+                        e.get("product", ""),
+                        round(e.get("crack_width", 0), 6),
+                        round(e.get("crack_depth", 0), 6),
+                        round(e.get("overband_width", 0), 6),
+                        round(e.get("overband_thickness", 0), 6)
+                    )
 
-                    if crack_ft not in crack_groups:
-                        crack_groups[crack_ft] = []
+                    if group_key not in crack_groups:
+                        crack_groups[group_key] = []
 
-                    crack_groups[crack_ft].append(e)
+                    crack_groups[group_key].append(e)
+
 
                 # Print each crack spacing
-                for crack_ft, group in crack_groups.items():
+                for group_key, group in crack_groups.items():
+                    crack_ft = group_key[0]
+                    product = group_key[1]
+                    crack_width = group_key[2]
+                    crack_depth = group_key[3]
+                    overband_width = group_key[4]
+                    overband_thickness = group_key[5]
                     print(
                         f"\n  {BOLD}Every {crack_ft:g} FT{RESET}"
                     )
@@ -3217,11 +3311,22 @@ while True:
                     #            f'{e["deduction_width"]:g} = '
                     #            f'-{e["deduction"]:g} '
                     #        )
+                    # deduction_group = [
+                    #     e for e in entries
+                    #     if "deduction" in e
+                    #     and e.get("crack_ft") == crack_ft
+                    # ]
                     deduction_group = [
                         e for e in entries
                         if "deduction" in e
-                        and e.get("crack_ft") == crack_ft
+                        and round(e.get("crack_ft", 0), 6) == crack_ft
+                        and e.get("product", "") == product
+                        and round(e.get("crack_width", 0), 6) == crack_width
+                        and round(e.get("crack_depth", 0), 6) == crack_depth
+                        and round(e.get("overband_width", 0), 6) == overband_width
+                        and round(e.get("overband_thickness", 0), 6) == overband_thickness
                     ]
+
                     if deduction_group:
                         print("\n     Deductions:")
 
@@ -3259,107 +3364,321 @@ while True:
                     # TOTALS
                     # -----------------------------
 
-                    group_total_sf = max(
-                        group_sf - group_deduction,
-                        0
-                    )
-
-                    if group_deduction > 0:
-                        print(f"\n     Gross Area: {group_sf:g} SF")
-                        print(f"     Deduction Area: <{group_deduction:g}> SF")
-
-                    print(
-                        f"\n     Total SF: "
-                        f"{group_total_sf:g} SF"
-                    )
-                    print(
-                        f"     Total LF: "
-                        f"{group_lf:g} LF"
-                    )
-
-                    crack_width = group[0].get("crack_width", 0)
-                    crack_depth = group[0].get("crack_depth", 0)
-                    overband_width = group[0].get("overband_width", 0)
-                    overband_thickness = group[0].get("overband_thickness", 0)
-
-                    print("\n     Sealant Calculation:")
-                    print(
-                        f"       Crack Width:         {crack_width:g} in"
-                    )
-                    print(
-                        f"       Crack Depth:         {crack_depth:g} in"
-                    )
-                    print(
-                        f"       Overband Width:      {overband_width:g} in"
-                    )
-                    print(
-                        f"       Overband Thickness:  {overband_thickness:g} in"
-                    )
                     # -----------------------------
                     # CRACKFILL MATERIAL CALCULATION
                     # -----------------------------
 
-                    # Use dimensions from the first
-                    # area in this crack spacing group
-                    crack_width = group[0].get(
-                        "crack_width", 0
-                    )
-                    crack_depth = group[0].get(
-                        "crack_depth", 0
-                    )
-                    overband_width = group[0].get(
-                        "overband_width", 0
-                    )
-                    overband_thickness = group[0].get(
-                        "overband_thickness", 0
+                    product = group[0].get(
+                        "product",
+                        ""
                     )
 
-                    # Material density
-                    density = 80
-                    # Flush Fill
-                    flush_fill = (
-                        group_lf
-                        * crack_width
-                        * crack_depth
-                        / 144
-                        * density
-                    )
-                    # Overband
-                    overband = (
-                        group_lf
-                        * overband_width
-                        * overband_thickness
-                        / 144
-                        * density
-                    )
-                    total_material = (
-                        flush_fill
-                        + overband
-                    )
-                    print(
-                        f"\n     Flush Fill: "
-                        f"{flush_fill:,.2f} LB"
-                    )
-                    print(
-                        f"     Overband:   "
-                        f"{overband:,.2f} LB"
-                    )
-                    print(
-                        f"     TOTAL:      "
-                        f"{total_material:,.2f} LB"
-                    )
 
-                    box_count = total_material / group[0]["box_size"]
+                    # ==========================================================
+                    # MASTIC D
+                    # ==========================================================
 
-                    print(
-                        f"\n     {BOLD}PRODUCT: {group[0]['product']}{RESET}"
-                    )
+                    if product == "Mastic D":
+                        calc = calculate_mastic_d(
+                            total_lf=group_lf,
+                            crack_width=crack_width,
+                            crack_depth=crack_depth,
+                            overband_width=overband_width,
+                            overband_thickness=overband_thickness
+                        )
 
-                    markup_box = math.ceil(box_count * 1.05)
+                        # ------------------------------------------------------
+                        # MASTIC D
+                        # ------------------------------------------------------
+
+                        # Volume of material inside the crack
+                        flush_volume = (
+                            group_lf * 12 * crack_width * crack_depth
+                        )
+
+                        # Volume of material used for overband
+                        overband_volume = (
+                            group_lf * 12 * overband_width * overband_thickness
+                        )
+
+                        # Convert cubic inches to gallons
+                        flush_gallons = flush_volume / 231
+                        overband_gallons = overband_volume / 231
+
+                        # Mastic D density
+                        mastic_density = 12.5  # LB / GAL
+                        mastic_d_factor = 1
+
+                        # Convert each component separately to pounds
+                        flush_fill = (
+                            flush_gallons * mastic_density * mastic_d_factor
+                        )
+
+                        overband = (
+                            overband_gallons * mastic_density * mastic_d_factor
+                        )
+
+                        total_material = (
+                            flush_fill + overband
+                        )
+
+                        group_lf = math.ceil(group_lf)
+                        flush_fill = math.ceil(flush_fill)
+                        overband = math.ceil(overband)
+                        total_material = math.ceil(total_material)
+
+                        print("\n     CRACK SEALANT CALCULATION")
+                        print("     ==========================")
+                        print(
+                            f"     Crack Width: "
+                            f"        {crack_width:,.2f} in"
+                        
+                        )
+                        print(
+                            f"     Crack Depth: "
+                            f"        {crack_depth:,.2f} in"
+                        
+                        )
+                        print(
+                            f"     Overband Width:"
+                            f"      {overband_width:,.2f} in"
+                        )
+                        print(
+                            f"     Overband Thickness: "
+                            f" {overband_thickness:,.3f} in"
+                        )
+                        
+                        print(
+                            f"     Linear Feet: "
+                            f"        {group_lf:,.0f} lf"
+                        )
+
+                        print(
+                            f"\n     MASTIC D CALCULATION"
+                        )
+                        print("     ============================")
+
+                        print(
+                            f"     Flush Fill: "
+                            f"{flush_fill:,.0f} lbs"
+                        )
+
+                        print(
+                            f"     Overband:   "
+                            f"{overband:,.0f} lbs"
+                        )
+
+                        print(
+                            f"     TOTAL:      "
+                            f"{total_material:,.0f} lbs"
+                        )
+
+                        # Box calculation
+                        box_count = (
+                            total_material
+                            / group[0]["box_size"]
+                        )
+
+
+                    # ==========================================================
+                    # ELASTOFLEX 670
+                    # ==========================================================
+
+                    elif product == "Elasoflex 670":
+
+                        calc = calculate_mastic_d(
+                            total_lf=group_lf,
+                            crack_width=crack_width,
+                            crack_depth=crack_depth,
+                            overband_width=overband_width,
+                            overband_thickness=overband_thickness
+                        )
+                        # ------------------------------------------------------
+                        # ELASTOFLEX 670
+                        # ------------------------------------------------------
+
+                        # Volume of material inside the crack
+                        flush_volume = (
+                            group_lf
+                            * 12
+                            * crack_width
+                            * crack_depth
+                        )
+
+                        # Volume of material used for overband
+                        overband_volume = (
+                            group_lf
+                            * 12
+                            * overband_width
+                            * overband_thickness
+                        )
+
+                        # Convert cubic inches to gallons
+                        flush_gallons = flush_volume / 231
+                        overband_gallons = overband_volume / 231
+
+                        # Elastoflex 670 density
+                        elastoflex_density = 10.43  # LB / GAL
+                        elastoflex_factor = 1 
+
+
+                        # Convert each component separately to pounds
+                        flush_fill = (
+                            flush_gallons * elastoflex_density * elastoflex_factor
+                        )
+
+                        overband = (
+                            overband_gallons * elastoflex_density * elastoflex_factor
+                        )
+
+                        total_material = (
+                            flush_fill + overband
+                        )
+
+                        # print(
+                        #     f"       Crack Volume:     "
+                        #     f"{calc['crack_volume']:,.2f} CU IN"
+                        # )
+                        
+                        print("\n     CRACK SEALANT CALCULATION")
+                        print("     ==========================")
+                        print(
+                            f"     Crack Width: "
+                            f"        {crack_width:,.2f} in"
+
+                        )
+                        print(
+                            f"     Crack Depth: "
+                            f"        {crack_depth:,.2f} in"
+
+                        )
+                        print(
+                            f"     Overband Width:"
+                            f"      {overband_width:,.2f} in"
+                        )
+                        print(
+                            f"     Overband Thickness: "
+                            f" {overband_thickness:,.3f} in"
+                        )
+
+                        print(
+                            f"     Linear Feet: "
+                            f"        {group_lf:,.0f} lf"
+                        )
+
+                        print(
+                            f"\n     ELASTOFLEX 670 CALCULATION"
+                        )
+                        print("     ==========================")
+
+                        print(
+                            f"     Flush Fill: "
+                            f"{flush_fill:,.0f} lbs"
+                        )
+
+                        print(
+                            f"     Overband:   "
+                            f"{overband:,.0f} lbs"
+                        )
+
+                        print(
+                            f"     TOTAL:      "
+                            f"{total_material:,.0f} lbs"
+                        )
+
+                        # Box calculation
+                        box_count = (
+                            total_material
+                            / group[0]["box_size"]
+                        )
+
+
+                    # ==========================================================
+                    # UNKNOWN PRODUCT
+                    # ==========================================================
+
+                    else:
+
+                        print(
+                            f"\n     ERROR: Unknown CrackFill product: "
+                            f"{product}"
+                        )
+
+                        flush_fill = 0
+                        overband = 0
+                        total_material = 0
+                        box_count = 0
+
+
+                    # ==========================================================
+                    # BOXES + 5% MARKUP
+                    # ==========================================================
+
+                    if total_material > 0:
+
+                        markup_box = math.ceil(
+                            box_count * 1.05
+                        )
+
+                        print(
+                            f"\n     {BOLD}PRODUCT: "
+                            f"{product}{RESET}"
+                        )
+
+                        print(
+                            f"     TOTAL BOX: "
+                            f"{box_count:,.2f}"
+                            f" ----> "
+                            f"{BOLD}{markup_box} BOXES{RESET}"
+                        )
+
+
+                    # # Material density
+                    # density = 80
+                    # # Flush Fill
+                    # flush_fill = (
+                    #     group_lf
+                    #     * crack_width
+                    #     * crack_depth
+                    #     / 144
+                    #     * density
+                    # )
+                    # # Overband
+                    # overband = (
+                    #     group_lf
+                    #     * overband_width
+                    #     * overband_thickness
+                    #     / 144
+                    #     * density
+                    # )
+                    # total_material = (
+                    #     flush_fill
+                    #     + overband
+                    # )
+                    # print(
+                    #     f"\n     Flush Fill: "
+                    #     f"{flush_fill:,.2f} LB"
+                    # )
+                    # print(
+                    #     f"     Overband:   "
+                    #     f"{overband:,.2f} LB"
+                    # )
+                    # print(
+                    #     f"     TOTAL:      "
+                    #     f"{total_material:,.2f} LB"
+                    # )
+
+                    # box_count = total_material / group[0]["box_size"]
+
+                    # print(
+                    #     f"\n     {BOLD}PRODUCT: {group[0]['product']}{RESET}"
+                    # )
+
+                    # markup_box = math.ceil(box_count * 1.05)
                     
-                    print(
-                        f"     {BOLD}TOTAL BOX: {box_count} ----> {markup_box} BOXES{RESET}"
-                    )
+                    # print(
+                    #     f"     {BOLD}TOTAL BOX: {box_count} ----> {markup_box} BOXES{RESET}"
+                    #)
 
             elif name == "Construct PCC Walkway\n":
 
