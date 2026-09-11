@@ -3712,18 +3712,18 @@ while True:
                     if "area" in e
                 ]
 
-                items_per_row = 4
+                # items_per_row = 4
 
-                for i in range(0, len(area_entries), items_per_row):
-                    row_entries = area_entries[
-                        i:i + items_per_row
-                    ]
+                # for i in range(0, len(area_entries), items_per_row):
+                #     row_entries = area_entries[
+                #         i:i + items_per_row
+                #     ]
 
-                    print_area_columns(
-                        area_entries,
-                        columns = 4,
-                        indent = "    "
-                    )
+                print_area_columns(
+                    area_entries,
+                    columns = 4,
+                    indent = "    "
+                )
 
             if deduction > 0 and name != "Hot Rubberized CrackFill\n":
                 print("\n  Deduction Areas:")
